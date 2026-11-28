@@ -195,8 +195,8 @@ def parse_markdown_links(content: str, source_canonical: str) -> list[ExtractedL
         has_angle = match.group(3) is not None
         if has_angle:
             raw_url = match.group(3).strip()
-            start_char = match.start(3)
-            end_char = match.end(3)
+            start_char = match.start(3) - 1
+            end_char = match.end(3) + 1
         else:
             raw_url = (match.group(4) or "").strip()
             start_char = match.start(4)
