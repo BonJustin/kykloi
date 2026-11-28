@@ -78,6 +78,11 @@ kykloi/
   * **Media Embeds**: `![Alt Text](media/diagram.png)`
   * **Pandoc Citations**: `[@citation_key]`
   * **Link Translation**: The compiler translates relative `.md` and `.markdown` paths to `.html` in distribution artifacts while leaving source documents intact.
+* **Citations & Bibliography**:
+  * **Syntax**: Standard Pandoc citations (`[@citekey]` or `@citekey`).
+  * **Vault Library**: Auto-discovers any `references.bib`, `library.bib`, or `bibliography.bib` placed anywhere inside `content/`.
+  * **Document Overrides**: Notes can define local frontmatter overrides (`bibliography: custom.bib`, `csl: style.csl`, or embedded `references: [...]`).
+  * **Selective Scoping**: Compiled HTML only includes references cited in that specific document.
 * **Security Boundaries**:
   * Root boundary: Relative paths escaping `content/` (`../`) trigger critical boundary errors.
   * Context boundary: Public documents embedding `/secure/` media (or vice-versa) trigger isolation boundary violations.
@@ -364,8 +369,9 @@ python3 system/launch.py --clean-test
 2. **Empty Vault Handling**: Confirms graceful normalization and indexing on empty trees.
 3. **Fixture Hydration**: Populates sandbox from `test-content/`.
 4. **Vault Normalization**: Validates filename sanitization and SQLite ledger population.
-5. **Full Site Compilation**: Tests Pandoc compilation, asset bundling, and SQLite FTS5 database creation.
-6. **Stat-Cache Verification**: Confirms incremental compilation skips unmodified files.
-7. **Graph Healing & Mutation**: Modifies file stems and verifies link repair graph updates.
-8. **Static HTTP & Byte-Range Testing**: Tests daemon header dispatch and RFC 7233 range requests.
-9. **Archival Backup Verification**: Validates deterministic ZIP creation and SHA-256 sidecar checksums.
+5. **Citation Health Audit**: Validates library resolution and detects unanchored citation keys.
+6. **Full Site Compilation**: Tests Pandoc compilation, asset bundling, scoped citation generation, and SQLite FTS5 database creation.
+7. **Stat-Cache Verification**: Confirms incremental compilation skips unmodified files.
+8. **Graph Healing & Mutation**: Modifies file stems and verifies link repair graph updates.
+9. **Static HTTP & Byte-Range Testing**: Tests daemon header dispatch and RFC 7233 range requests.
+10. **Archival Backup Verification**: Validates deterministic ZIP creation and SHA-256 sidecar checksums.

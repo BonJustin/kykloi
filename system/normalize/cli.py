@@ -558,6 +558,30 @@ def recover_uncommitted_journal(content_root: Path, db: VaultDB) -> bool:
         return False
 
 
+def extract_embedded_reference_ids(content: str) -> set[str]:
+    """Extracts reference IDs declared under frontmatter 'references:' block."""
+    clean_text = content.lstrip("\ufeff")
+    if not clean_text.startswith("---"):
+        return set()
+
+    parts = clean_text.split("---", 2)
+    if len(parts) < 3:
+        return set()
+
+    frontmatter = parts[1]
+    if "references:" not in frontmatter:
+        return set()
+
+    ids = set()
+    for m in re.finditer(
+        r"^\s*(?:-\s+)?id:\s*['\"]?([a-zA-Z0-9_:.#$%&-]+)['\"]?\s*$",
+        frontmatter,
+        re.MULTILINE,
+    ):
+        ids.add(m.group(1).strip())
+    return ids
+
+
 def audit_citations(
     scan_result: VaultScanResult,
 ) -> list[CitationDiagnostic]:
@@ -600,28 +624,24 @@ def audit_citations(
         if not has_cites:
             continue
 
-        parsed = parse_frontmatter_dict(content)
-        embedded_refs = parsed.get("references")
-        embedded_keys: set[str] = set()
-        if isinstance(embedded_refs, list):
-            for ref in embedded_refs:
-                if isinstance(ref, dict) and "id" in ref:
-                    embedded_keys.add(str(ref["id"]).strip())
-
+        embedded_keys = extract_embedded_reference_ids(content)
         active_bib_keys: set[str] = set(embedded_keys)
-        bib_source_name = "embedded references" if embedded_keys else "none"
+
+        bib_source_parts = []
+        if embedded_keys:
+            bib_source_parts.append("embedded references")
 
         if custom_bib:
             clean_custom = Path(custom_bib).name.lower()
             if clean_custom in canonical_map:
                 target_bib = canonical_map[clean_custom]
                 active_bib_keys.update(get_keys_for_bib(target_bib))
-                bib_source_name = target_bib.rel_path
+                bib_source_parts.append(target_bib.rel_path)
             else:
                 direct_path = (f.abs_path.parent / custom_bib).resolve()
                 if direct_path.is_file():
                     active_bib_keys.update(extract_bibtex_keys(direct_path))
-                    bib_source_name = custom_bib
+                    bib_source_parts.append(custom_bib)
                 else:
                     diagnostics.append(
                         CitationDiagnostic(
@@ -633,7 +653,9 @@ def audit_citations(
                     )
         elif central_bib_file:
             active_bib_keys.update(central_keys)
-            bib_source_name = central_bib_file.rel_path
+            bib_source_parts.append(central_bib_file.rel_path)
+
+        bib_source_name = " and ".join(bib_source_parts) if bib_source_parts else "none"
 
         in_text_cites = extract_citation_keys_with_lines(content)
         if in_text_cites and not active_bib_keys and not custom_bib:
