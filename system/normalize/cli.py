@@ -12,6 +12,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
@@ -29,12 +30,14 @@ from system.normalize.graph import (
     BrokenLinkDiagnostic,
     LinkHealingPlan,
     LinkPatch,
+    mask_code_and_delimiters,
     parse_markdown_links,
     plan_link_healing,
     to_link_records,
 )
 from system.normalize.scanner import (
     MARKDOWN_EXTENSIONS,
+    ScannedFile,
     VaultScanResult,
     scan_vault,
 )
@@ -43,6 +46,43 @@ from system.normalize.slugify import slugify_stem
 CITATION_PATTERN = re.compile(
     r"(?:\[@[a-zA-Z0-9_:.#$%&-]+|(?<!\w)@[a-zA-Z0-9_:.#$%&-]+)"
 )
+
+BIB_ENTRY_PATTERN = re.compile(
+    r"@(?:article|book|inproceedings|conference|techreport|manual|misc|phdthesis|mastersthesis|unpublished|booklet|incollection|inbook)\s*\{\s*([a-zA-Z0-9_:.#$%&-]+)\s*,",
+    re.IGNORECASE,
+)
+
+CITEKEY_PATTERN = re.compile(r"(?:\[\s*[-]?@|(?<!\w)@)([a-zA-Z0-9_:.#$%&-]+)")
+
+
+@dataclass(frozen=True)
+class CitationDiagnostic:
+    source_rel_path: str
+    line_number: int
+    citekey: str
+    reason: str
+
+
+def extract_bibtex_keys(bib_path: Path) -> set[str]:
+    """Extracts BibTeX citation keys from a bibliography file."""
+    try:
+        content = bib_path.read_text(encoding="utf-8", errors="replace")
+        return set(BIB_ENTRY_PATTERN.findall(content))
+    except OSError:
+        return set()
+
+
+def extract_citation_keys_with_lines(content: str) -> list[tuple[str, int]]:
+    """Extracts (citekey, line_number) from markdown content with code blocks masked."""
+    masked = mask_code_and_delimiters(content)
+    results: list[tuple[str, int]] = []
+    for line_no, line in enumerate(masked.splitlines(), start=1):
+        for m in CITEKEY_PATTERN.finditer(line):
+            key = m.group(1).rstrip(".,;:!?)]")
+            if key:
+                results.append((key, line_no))
+    return results
+
 
 # Terminal ANSI Color Constants
 RESET = "\033[0m"
@@ -260,7 +300,9 @@ def parse_frontmatter_dict(text: str) -> dict:
     return result
 
 
-def extract_frontmatter_metadata(content: str, stem: str) -> tuple[str, str, str, bool]:
+def extract_frontmatter_metadata(
+    content: str, stem: str
+) -> tuple[str, str, str, bool, Optional[str], Optional[str]]:
     parsed = parse_frontmatter_dict(content)
     title = str(parsed.get("title", "")).strip()
     date_edtf = str(parsed.get("date_edtf") or parsed.get("date", "")).strip()
@@ -273,7 +315,29 @@ def extract_frontmatter_metadata(content: str, stem: str) -> tuple[str, str, str
     else:
         keywords = ""
 
-    has_citations = bool(CITATION_PATTERN.search(content))
+    # Mask code blocks and inline code spans to eliminate false positives
+    masked_content = mask_code_and_delimiters(content)
+
+    custom_bib = parsed.get("bibliography")
+    if isinstance(custom_bib, list) and custom_bib:
+        custom_bib = str(custom_bib[0]).strip()
+    elif isinstance(custom_bib, str):
+        custom_bib = custom_bib.strip()
+    else:
+        custom_bib = None
+
+    csl_style = parsed.get("csl")
+    if isinstance(csl_style, str):
+        csl_style = csl_style.strip()
+    else:
+        csl_style = None
+
+    has_citations = bool(
+        CITATION_PATTERN.search(masked_content)
+        or custom_bib
+        or csl_style
+        or ("references" in parsed)
+    )
 
     if not title:
         clean_stem = stem
@@ -282,7 +346,7 @@ def extract_frontmatter_metadata(content: str, stem: str) -> tuple[str, str, str
             clean_stem = ts_match.group(2)
         title = clean_stem.replace("-", " ").replace("_", " ").title()
 
-    return title, date_edtf, keywords, has_citations
+    return title, date_edtf, keywords, has_citations, custom_bib, csl_style
 
 
 def sync_db_with_disk(content_root: Path, db: VaultDB):
@@ -334,8 +398,8 @@ def sync_db_with_disk(content_root: Path, db: VaultDB):
                 )
                 links_by_source[f.canonical_filename] = all_links
 
-                title, date_edtf, keywords, has_cites = extract_frontmatter_metadata(
-                    content, f.stem
+                title, date_edtf, keywords, has_cites, _, _ = (
+                    extract_frontmatter_metadata(content, f.stem)
                 )
                 metadata_to_upsert.append(
                     DocMetadataRecord(
@@ -494,12 +558,116 @@ def recover_uncommitted_journal(content_root: Path, db: VaultDB) -> bool:
         return False
 
 
+def audit_citations(
+    scan_result: VaultScanResult,
+) -> list[CitationDiagnostic]:
+    """Validates citations against available bibliography files and embedded references."""
+    diagnostics: list[CitationDiagnostic] = []
+
+    # Map all scanned files by canonical filename (lowercase) to ScannedFile
+    canonical_map = {f.canonical_filename.lower(): f for f in scan_result.files}
+
+    # Find vault central bibliography candidate anywhere in vault
+    central_bib_file = None
+    for cand in ["references.bib", "library.bib", "bibliography.bib"]:
+        if cand in canonical_map:
+            central_bib_file = canonical_map[cand]
+            break
+
+    # Cache parsed bib keys by canonical filename
+    bib_keys_cache: dict[str, set[str]] = {}
+
+    def get_keys_for_bib(scanned_bib: ScannedFile) -> set[str]:
+        if scanned_bib.canonical_filename not in bib_keys_cache:
+            bib_keys_cache[scanned_bib.canonical_filename] = extract_bibtex_keys(
+                scanned_bib.abs_path
+            )
+        return bib_keys_cache[scanned_bib.canonical_filename]
+
+    central_keys = get_keys_for_bib(central_bib_file) if central_bib_file else set()
+
+    for f in scan_result.files:
+        if f.is_media or f.ext not in MARKDOWN_EXTENSIONS:
+            continue
+        try:
+            content = f.abs_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+
+        title, date_edtf, keywords, has_cites, custom_bib, csl_style = (
+            extract_frontmatter_metadata(content, f.stem)
+        )
+        if not has_cites:
+            continue
+
+        parsed = parse_frontmatter_dict(content)
+        embedded_refs = parsed.get("references")
+        embedded_keys: set[str] = set()
+        if isinstance(embedded_refs, list):
+            for ref in embedded_refs:
+                if isinstance(ref, dict) and "id" in ref:
+                    embedded_keys.add(str(ref["id"]).strip())
+
+        active_bib_keys: set[str] = set(embedded_keys)
+        bib_source_name = "embedded references" if embedded_keys else "none"
+
+        if custom_bib:
+            clean_custom = Path(custom_bib).name.lower()
+            if clean_custom in canonical_map:
+                target_bib = canonical_map[clean_custom]
+                active_bib_keys.update(get_keys_for_bib(target_bib))
+                bib_source_name = target_bib.rel_path
+            else:
+                direct_path = (f.abs_path.parent / custom_bib).resolve()
+                if direct_path.is_file():
+                    active_bib_keys.update(extract_bibtex_keys(direct_path))
+                    bib_source_name = custom_bib
+                else:
+                    diagnostics.append(
+                        CitationDiagnostic(
+                            source_rel_path=f.rel_path,
+                            line_number=1,
+                            citekey=custom_bib,
+                            reason=f"Custom bibliography '{custom_bib}' declared in frontmatter not found.",
+                        )
+                    )
+        elif central_bib_file:
+            active_bib_keys.update(central_keys)
+            bib_source_name = central_bib_file.rel_path
+
+        in_text_cites = extract_citation_keys_with_lines(content)
+        if in_text_cites and not active_bib_keys and not custom_bib:
+            for key, line_no in in_text_cites:
+                diagnostics.append(
+                    CitationDiagnostic(
+                        source_rel_path=f.rel_path,
+                        line_number=line_no,
+                        citekey=key,
+                        reason="No bibliography file or embedded references found in repository.",
+                    )
+                )
+        elif in_text_cites and active_bib_keys:
+            for key, line_no in in_text_cites:
+                if key not in active_bib_keys:
+                    diagnostics.append(
+                        CitationDiagnostic(
+                            source_rel_path=f.rel_path,
+                            line_number=line_no,
+                            citekey=key,
+                            reason=f"Key '@{key}' not found in {bib_source_name}.",
+                        )
+                    )
+
+    return diagnostics
+
+
 def print_audit_report(
     norm_plan: NormalizationPlan,
     boundary_violations: list[tuple[str, str, int, str]],
     broken_links: list[BrokenLinkDiagnostic],
     collisions: dict[str, list[str]],
     scan_time_ms: float,
+    citation_diagnostics: Optional[list[CitationDiagnostic]] = None,
 ):
     """Outputs an ANSI-colorized diagnostic scorecard of the vault state."""
     print(f"\n{BOLD}{CYAN}=== Kykloi Vault Audit & Health Report ==={RESET}")
@@ -555,6 +723,20 @@ def print_audit_report(
                 print(f"                {GREEN}Fix with: {diag.suggested_fix}{RESET}")
             else:
                 print(f"                {RED}Status:   {diag.reason}{RESET}")
+        print()
+
+    # 5. Unanchored Citations
+    if citation_diagnostics:
+        has_issues = True
+        print(
+            f"{BOLD}{YELLOW}Unanchored Citations Requiring Author Attention ({len(citation_diagnostics)}):{RESET}"
+        )
+        for diag in citation_diagnostics:
+            print(
+                f"  {YELLOW}[UNANCHORED CITATION]{RESET} {diag.source_rel_path}:{diag.line_number}"
+            )
+            print(f"                Citekey:  @{diag.citekey}")
+            print(f"                Status:   {diag.reason}")
         print()
 
     if not has_issues:
@@ -759,6 +941,7 @@ def run_audit(
         )
 
         scan_time_ms = (time.perf_counter() - t0) * 1000.0
+        citation_diagnostics = audit_citations(scan_result)
 
         print_audit_report(
             norm_plan=norm_plan,
@@ -766,12 +949,15 @@ def run_audit(
             broken_links=diagnostics,
             collisions=diff_plan.collisions,
             scan_time_ms=scan_time_ms,
+            citation_diagnostics=citation_diagnostics,
         )
 
         has_critical = bool(
             boundary_violations or diff_plan.collisions or norm_plan.has_changes
         )
-        exit_code = 1 if has_critical else (2 if diagnostics else 0)
+        exit_code = (
+            1 if has_critical else (2 if (diagnostics or citation_diagnostics) else 0)
+        )
         return exit_code, norm_plan, diagnostics
 
 

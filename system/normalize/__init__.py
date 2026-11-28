@@ -4,7 +4,9 @@ Part of Project Kykloi.
 """
 
 from .cli import (
+    CitationDiagnostic,
     NormalizationPlan,
+    audit_citations,
     build_normalization_plan,
     execute_normalization_plan,
     main,
@@ -82,6 +84,8 @@ __all__ = [
     "mask_inline_code_spans",
     # Normalization & Orchestration
     "NormalizationPlan",
+    "CitationDiagnostic",
+    "audit_citations",
     "build_normalization_plan",
     "execute_normalization_plan",
     "recover_uncommitted_journal",

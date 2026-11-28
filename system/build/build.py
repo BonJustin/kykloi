@@ -43,7 +43,11 @@ for path_entry in (PROJECT_ROOT, SYSTEM_DIR, APP_DIR):
 
 from logger import get_logger, setup_logging, timed_step
 
-from system.normalize.cli import recover_uncommitted_journal, sync_db_with_disk
+from system.normalize.cli import (
+    extract_frontmatter_metadata,
+    recover_uncommitted_journal,
+    sync_db_with_disk,
+)
 from system.normalize.db import BuildArtifactRecord, VaultDB
 from system.normalize.scanner import is_junk_path
 
@@ -1062,6 +1066,8 @@ class CompileTask:
     pandoc_bin: str
     brand_text: str = "JmB²"
     title_prefix: str = ""
+    has_citations: bool = False
+    csl_path: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -1582,13 +1588,16 @@ def compile_markdown_worker(task: CompileTask) -> tuple[Path, bool, Optional[str
         ]
         if task.title_prefix:
             cmd.extend(["-V", f"title-prefix={task.title_prefix}"])
-        if task.bibliography_path:
-            cmd.extend(
-                [
-                    "--citeproc",
-                    f"--bibliography={str(task.bibliography_path.resolve())}",
-                ]
-            )
+        if task.has_citations or task.bibliography_path:
+            cmd.append("--citeproc")
+            if task.bibliography_path:
+                cmd.extend(
+                    [
+                        f"--bibliography={str(task.bibliography_path.resolve())}",
+                    ]
+                )
+            if task.csl_path:
+                cmd.extend([f"--csl={str(task.csl_path.resolve())}"])
 
         for css in css_files:
             cmd.extend(["--css", f"{task.relative_root}{css}"])
@@ -1618,10 +1627,12 @@ def compile_markdown_worker(task: CompileTask) -> tuple[Path, bool, Optional[str
         str(task.lua_filter),
         f"--math-method=katex:{task.relative_root}assets/katex/",
     ]
-    if task.bibliography_path:
-        body_cmd.extend(
-            ["--citeproc", f"--bibliography={str(task.bibliography_path.resolve())}"]
-        )
+    if task.has_citations or task.bibliography_path:
+        body_cmd.append("--citeproc")
+        if task.bibliography_path:
+            body_cmd.extend([f"--bibliography={str(task.bibliography_path.resolve())}"])
+        if task.csl_path:
+            body_cmd.extend([f"--csl={str(task.csl_path.resolve())}"])
 
     body_res = subprocess.run(body_cmd, capture_output=True, text=True, env=env)
     if body_res.returncode != 0:
@@ -1707,11 +1718,47 @@ def prune_orphans(dst_dir: Path, expected_files: set[Path], dry_run: bool) -> in
     return orphans_removed
 
 
-def find_vault_bibliography(src_root: Path) -> Optional[Path]:
-    for candidate in ["references.bib", "library.bib", "bibliography.bib"]:
+def resolve_canonical_file(
+    filename_or_path: str,
+    canonical_map: dict[str, Path],
+    relative_parent: Path,
+) -> Optional[Path]:
+    """
+    Resolves a file reference deterministically:
+    1. Checks the database canonical map (case-insensitive filename match anywhere in vault).
+    2. Falls back to relative disk path from current note's parent directory.
+    """
+    clean_name = Path(filename_or_path).name.lower()
+    if clean_name in canonical_map:
+        candidate = canonical_map[clean_name]
+        if candidate.is_file():
+            return candidate
+
+    rel_candidate = (relative_parent / filename_or_path).resolve()
+    if rel_candidate.is_file():
+        return rel_candidate
+
+    return None
+
+
+def find_vault_bibliography(
+    src_root: Path, canonical_map: Optional[dict[str, Path]] = None
+) -> Optional[Path]:
+    candidates = ["references.bib", "library.bib", "bibliography.bib"]
+    if canonical_map:
+        for candidate in candidates:
+            if candidate in canonical_map:
+                p = canonical_map[candidate]
+                if p.is_file():
+                    return p
+    for candidate in candidates:
         p = src_root / candidate
         if p.is_file():
             return p
+    for candidate in candidates:
+        for found in src_root.rglob(candidate):
+            if found.is_file():
+                return found
     return None
 
 
@@ -1798,6 +1845,13 @@ def main():
             vault_records = list(db.get_all_files().values())
             doc_metadata_map = db.get_all_doc_metadata()
             existing_artifacts = db.get_all_build_artifacts()
+
+        canonical_map: dict[str, Path] = {
+            rec.canonical_filename.lower(): (SRC / rec.rel_path).resolve()
+            for rec in vault_records
+        }
+        if not central_bib:
+            central_bib = find_vault_bibliography(SRC, canonical_map)
 
         md_records = [r for r in vault_records if not r.is_media]
         media_records = [r for r in vault_records if r.is_media]
@@ -1931,8 +1985,30 @@ def main():
             doc_title = meta.title if meta else rec.stem.replace("-", " ").title()
             has_cites = meta.has_citations if meta else False
 
+            task_bib = None
+            task_csl = None
+
+            if has_cites:
+                try:
+                    content_preview = src_path.read_text(encoding="utf-8")
+                    _, _, _, _, custom_bib, csl_style = extract_frontmatter_metadata(
+                        content_preview, rec.stem
+                    )
+                    if custom_bib:
+                        task_bib = resolve_canonical_file(
+                            custom_bib, canonical_map, src_path.parent
+                        )
+                    elif central_bib:
+                        task_bib = central_bib
+
+                    if csl_style:
+                        task_csl = resolve_canonical_file(
+                            csl_style, canonical_map, src_path.parent
+                        )
+                except (OSError, UnicodeDecodeError):
+                    task_bib = central_bib
+
             if is_dirty:
-                needs_bib = central_bib if (central_bib and has_cites) else None
                 compile_tasks.append(
                     CompileTask(
                         md_path=src_path,
@@ -1942,13 +2018,15 @@ def main():
                         doc_title=doc_title,
                         defaults_yaml=DEFAULTS_YAML,
                         lua_filter=LUA_FILTER,
-                        bibliography_path=needs_bib,
+                        bibliography_path=task_bib,
+                        csl_path=task_csl,
                         is_secure=rec.is_secure,
                         passphrase=passphrase,
                         dry_run=args.dry_run,
                         pandoc_bin=pandoc_bin,
                         brand_text=vault_config["brand_text"],
                         title_prefix=vault_config["title_prefix"],
+                        has_citations=has_cites,
                     )
                 )
 

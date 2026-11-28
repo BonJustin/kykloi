@@ -43,8 +43,12 @@ from system.build.build import (
     probe_pandoc_version,
     resolve_pandoc_binary,
 )
-from system.normalize.cli import run_normalization_pipeline
-from system.normalize.scanner import is_junk_path
+from system.normalize.cli import (
+    audit_citations,
+    run_normalization_pipeline,
+)
+from system.normalize.db import VaultDB
+from system.normalize.scanner import is_junk_path, scan_vault
 
 TEST_PASSPHRASE = "kykloi-field-test-passphrase-2026"
 
@@ -330,6 +334,40 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
             )
             results.append(("Execute Normalization", ok, dur, err))
 
+            # Step 4b: Citation Health & Unanchored Citation Audit
+            def step_citation_audit():
+                with VaultDB(isolated_db) as db:
+                    scan_res = scan_vault(isolated_content, db)
+                    diags = audit_citations(scan_res)
+                    if diags:
+                        raise AssertionError(
+                            f"Expected zero citation diagnostics on clean vault, got {len(diags)}: {[d.reason for d in diags]}"
+                        )
+
+                # Inject a note with an unanchored key to verify diagnostic detection
+                broken_note = isolated_content / "20261120000000-sample-broken-cite.md"
+                broken_note.write_text(
+                    "---\ntitle: Broken Cite\n---\nUnanchored reference [@ghost2026].\n",
+                    encoding="utf-8",
+                )
+                try:
+                    with VaultDB(isolated_db) as db:
+                        scan_res = scan_vault(isolated_content, db)
+                        diags = audit_citations(scan_res)
+                        keys = [d.citekey for d in diags]
+                        if "ghost2026" not in keys:
+                            raise AssertionError(
+                                f"Failed to detect unanchored citation 'ghost2026'. Found: {keys}"
+                            )
+                finally:
+                    if broken_note.exists():
+                        broken_note.unlink()
+
+            ok, dur, err = run_pipeline_step(
+                "Audit Citations & Library Discovery", step_citation_audit
+            )
+            results.append(("Audit Citations", ok, dur, err))
+
             # Step 5: Full Compilation
             def step_build():
                 env = os.environ.copy()
@@ -381,6 +419,50 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
                 if cnt < 4:
                     raise ValueError(
                         f"docs_fts table indexed {cnt} documents; expected at least 4."
+                    )
+
+                # Verify citation compilation and scoped bibliography output
+                crypto_out = isolated_dist / "20261117053719-sample-crypto.html"
+                if not crypto_out.is_file():
+                    raise FileNotFoundError(f"Missing compiled note: {crypto_out}")
+                crypto_html = crypto_out.read_text(encoding="utf-8")
+                if 'id="refs"' not in crypto_html:
+                    raise AssertionError(
+                        "Bibliography section missing from cited document (sample-crypto.html)."
+                    )
+                if "Merkle" not in crypto_html:
+                    raise AssertionError(
+                        "Rendered author 'Merkle' missing from bibliography section."
+                    )
+                if "Lamport" in crypto_html:
+                    raise AssertionError(
+                        "Scoping failure: Uncited author 'Lamport' was incorrectly included in bibliography."
+                    )
+
+                # Verify embedded frontmatter references
+                embedded_out = (
+                    isolated_dist / "20261119000000-sample-embedded-refs.html"
+                )
+                if not embedded_out.is_file():
+                    raise FileNotFoundError(f"Missing compiled note: {embedded_out}")
+                embedded_html = embedded_out.read_text(encoding="utf-8")
+                if 'id="refs"' not in embedded_html:
+                    raise AssertionError(
+                        "Bibliography section missing from embedded reference note."
+                    )
+                if "Shannon" not in embedded_html:
+                    raise AssertionError(
+                        "Rendered author 'Shannon' missing from embedded reference bibliography."
+                    )
+
+                # Verify document without citations does not render a bibliography section
+                intro_out = isolated_dist / "20261116170353-sample-intro.html"
+                if not intro_out.is_file():
+                    raise FileNotFoundError(f"Missing compiled note: {intro_out}")
+                intro_html = intro_out.read_text(encoding="utf-8")
+                if 'id="refs"' in intro_html:
+                    raise AssertionError(
+                        "Uncited document (sample-intro.html) erroneously rendered a bibliography section."
                     )
 
             ok, dur, err = run_pipeline_step(
