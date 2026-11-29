@@ -65,6 +65,7 @@ kykloi/
   * Hyphen-separated lowercase alphanumeric stem.
   * Preserved extension (`.md`, `.png`, `.jpg`, `.pdf`, etc.).
 * **Standard Frontmatter**: Canonical YAML block at file origin:
+
   ```yaml
   ---
   title: "Document Title"
@@ -72,6 +73,7 @@ kykloi/
   keywords: ["tag1", "tag2"]
   ---
   ```
+
 * **Relative Link Architecture**:
   * **Explicitly Disallowed**: Proprietary wikilinks (`[[target]]`) are deliberately unsupported to ensure total repository legibility without an active indexer or proprietary application.
   * **Standard Markdown Links**: `[Label](path/to/20261116170353-target-note.md)`
@@ -96,11 +98,14 @@ kykloi/
 ## 4. Prerequisites & Runtime Hydration Model
 
 ### 4.1 System Requirements
+
 1. **Python**: Version `>= 3.10` (tested through `3.15`).
 2. **Pandoc**: Version `>= 3.0` (compiled against pandoc AST v1.23+).
 
 ### 4.2 Runtime Resolution Hierarchy
+
 When launched via `launch.sh` or `launch.bat`:
+
 1. **Host Probing**: Probes system `$PATH` and standard system trees (`/opt/homebrew`, `/usr/local`, `%LOCALAPPDATA%`, `py -3`). If a compatible Python is found, it is executed directly.
 2. **Portable Fallback**: If no compatible host runtime exists, the launcher extracts a pre-packaged portable standalone Python archive from `system/tools/archives/` into an executable runtime cache.
 3. **Execution Partition Resolution**: Probes target directories in order to bypass `noexec` mounts:
@@ -140,6 +145,7 @@ Invoking `./launch.sh`, `launch.bat`, or `python3 system/launch.py` without acti
 ```
 
 ### Menu Action Breakdown
+
 * `[1] Compile Site (Incremental)`: Runs vault audit, prompts for unresolved normalizations or broken links, prompts for `/secure/` passphrase if encrypted content exists, and compiles modified files using stat caching.
 * `[2] Rebuild Site (Clean Purge)`: Purges `dist/` and build manifests, rebuilding all assets and documents from scratch.
 * `[3] Audit Vault Health`: Non-destructive, read-only analysis of filenames, directory structure, dead relative links, unanchored citations, and security boundary violations.
@@ -186,39 +192,46 @@ python3 system/launch.py [OPTIONS]
 ```
 
 #### Networking & Daemon Options
+
 * `--host STR`: Bind interface address for embedded HTTP server (default: `127.0.0.1`).
 * `--port INT`: Starting base TCP port (default: `8000`). Automatically tests up to 15 successive ports if occupied.
 
 #### Build & Compilation Flags
+
 * `--build`: Compiles the static site and exits immediately without launching the interactive menu.
 * `--clean`: Purges `dist/` and rebuilds the static site from scratch (must be paired with `--build`).
 * `--password STR`: Passphrase used for AES-256-GCM encryption of `/secure/` documents (defaults to environment variable `KYKLOI_ENCRYPT_KEY`).
 
 #### Vault Maintenance & Health Flags
+
 * `--audit`: Runs non-destructive vault health analysis (broken relative links, un-normalized filenames, security boundaries) and exits with code `0` (clean) or `1` (issues detected).
 * `--normalize`: Interactively stages and applies filename normalizations on disk.
 * `--auto-normalize`: Applies all staged filename normalizations automatically without confirmation prompts.
 * `--new`: Launches interactive note scaffolding wizard and exits.
 
 #### Vault Branding & Configuration Flags
+
 * `--set-title STR`: Updates `vault_title` in `system/config.json`.
 * `--set-brand STR`: Updates `brand_text` (monogram/header label) in `system/config.json`.
 * `--set-title-prefix STR`: Updates `title_prefix` for browser document tabs in `system/config.json`.
 *(Exits immediately after writing unless `--build` is specified).*
 
 #### Backup & Archival Flags
+
 * `--backup`: Triggers an automated zip backup of `content/` with SHA-256 checksum sidecar.
 * `--backup-dest DIR`: Target destination directory for backup archive (default: `backups/`).
 * `--backup-name STR`: Explicit filename for archive (default: `kykloi-backup-content-YYYYMMDDTHHMMSSZ.zip`).
 * `--prune-old`: Purges older backup archives and sidecars in target destination after creating new backup.
 
 #### Toolchain & Maintenance Flags
+
 * `--fetch-host`: Downloads offline Python and Pandoc archives for current host architecture to `system/tools/archives/` and exits.
 * `--fetch-all`: Downloads complete multi-platform offline toolchain archives and exits.
 * `--fetch-force`: Forces re-download of toolchain archives even if local archive hashes match.
 * `--purge-cache`: Purges temporary extracted runtimes and sandbox caches from system temp/cache directories.
 
 #### Telemetry, Testing & Diagnostic Flags
+
 * `--crypto-info`: Prints active cryptographic acceleration backend diagnostics and exits.
 * `--test`: Runs end-to-end automated field integration test suite in an isolated sandbox.
 * `--clean-test`: Runs field integration test suite and automatically cleans up ephemeral test sandboxes.
@@ -365,6 +378,7 @@ python3 system/launch.py --clean-test
 ```
 
 ### Test Pipeline Execution Steps
+
 1. **Isolated Sandbox Initialization**: Establishes sandboxed directory partitions.
 2. **Empty Vault Handling**: Confirms graceful normalization and indexing on empty trees.
 3. **Fixture Hydration**: Populates sandbox from `test-content/`.

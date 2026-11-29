@@ -12,7 +12,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
@@ -220,84 +220,255 @@ def prune_empty_directories(content_root: Path):
                 pass
 
 
-def parse_frontmatter_dict(text: str) -> dict:
+def split_flow_items(text: str) -> list[str]:
+    """Splits flow collections by comma, preserving nested quotes, brackets, and braces."""
+    parts = []
+    current = []
+    in_quote = None
+    depth_bracket = 0
+    depth_brace = 0
+    for ch in text:
+        if in_quote:
+            current.append(ch)
+            if ch == in_quote:
+                in_quote = None
+        elif ch in ('"', "'"):
+            in_quote = ch
+            current.append(ch)
+        elif ch == "[":
+            depth_bracket += 1
+            current.append(ch)
+        elif ch == "]":
+            depth_bracket -= 1
+            current.append(ch)
+        elif ch == "{":
+            depth_brace += 1
+            current.append(ch)
+        elif ch == "}":
+            depth_brace -= 1
+            current.append(ch)
+        elif ch == "," and depth_bracket == 0 and depth_brace == 0:
+            part = "".join(current).strip()
+            if part:
+                parts.append(part)
+            current = []
+        else:
+            current.append(ch)
+    part = "".join(current).strip()
+    if part:
+        parts.append(part)
+    return parts
+
+
+def parse_yaml_scalar(val: str) -> Any:
+    """Parses scalar values (strings, quotes, numbers, booleans, flow collections)."""
+    val = val.strip()
+    if not val:
+        return ""
+    if (val.startswith('"') and val.endswith('"')) or (
+        val.startswith("'") and val.endswith("'")
+    ):
+        if len(val) >= 2:
+            inner = val[1:-1]
+            if val.startswith('"'):
+                inner = (
+                    inner.replace('\\"', '"')
+                    .replace("\\n", "\n")
+                    .replace("\\t", "\t")
+                    .replace("\\\\", "\\")
+                )
+            else:
+                inner = inner.replace("''", "'")
+            return inner
+        return ""
+    if val in ("true", "True", "TRUE"):
+        return True
+    if val in ("false", "False", "FALSE"):
+        return False
+    if val in ("null", "Null", "NULL", "~"):
+        return None
+    if val.startswith("[") and val.endswith("]"):
+        inner = val[1:-1].strip()
+        if not inner:
+            return []
+        return [parse_yaml_scalar(p) for p in split_flow_items(inner)]
+    if val.startswith("{") and val.endswith("}"):
+        inner = val[1:-1].strip()
+        if not inner:
+            return {}
+        res = {}
+        for p in split_flow_items(inner):
+            if ":" in p:
+                k, v = p.split(":", 1)
+                res[k.strip().strip("'\"")] = parse_yaml_scalar(v.strip())
+        return res
+    try:
+        if val.isdigit() or (val.startswith("-") and val[1:].isdigit()):
+            return int(val)
+        return float(val)
+    except ValueError:
+        pass
+    return val
+
+
+def extract_frontmatter_lines(text: str) -> list[tuple[int, str]]:
+    """Extracts non-empty, non-comment lines with indentation from YAML frontmatter."""
     clean_text = text.lstrip("\ufeff")
     if not clean_text.startswith("---"):
-        return {}
-
-    lines = text.splitlines()
-    yaml_lines = []
+        return []
+    lines = clean_text.splitlines()
+    parsed_lines = []
     for line in lines[1:]:
-        if line.strip() in ("---", "..."):
-            break
-        yaml_lines.append(line)
-
-    result = {}
-    current_key = None
-    multiline_mode = None
-    multiline_accumulator = []
-
-    def commit_multiline():
-        nonlocal current_key, multiline_mode, multiline_accumulator
-        if current_key and multiline_mode:
-            val = (
-                "\n".join(multiline_accumulator)
-                if multiline_mode == "|"
-                else " ".join(" ".join(multiline_accumulator).split())
-            )
-            result[current_key] = val
-        multiline_mode = None
-        multiline_accumulator = []
-
-    for line in yaml_lines:
         stripped = line.strip()
+        if stripped in ("---", "..."):
+            break
         if not stripped or stripped.startswith("#"):
             continue
-
         indent = len(line) - len(line.lstrip())
+        parsed_lines.append((indent, stripped))
+    return parsed_lines
 
-        if multiline_mode and indent > 0:
-            multiline_accumulator.append(stripped)
-            continue
-        elif multiline_mode and indent == 0:
-            commit_multiline()
 
-        if stripped.startswith("- ") and current_key:
-            item = stripped[2:].strip().strip("'\"")
-            if not isinstance(result.get(current_key), list):
-                result[current_key] = []
-            result[current_key].append(item)
-            continue
+def parse_yaml_block(lines: list[tuple[int, str]], start_idx: int) -> tuple[Any, int]:
+    """Recursively parses an indentation block into nested dicts or lists."""
+    if start_idx >= len(lines):
+        return {}, start_idx
 
-        if ":" in stripped:
-            key, raw_val = stripped.split(":", 1)
-            key = key.strip()
-            raw_val = raw_val.strip()
-            current_key = key
+    base_indent = lines[start_idx][0]
+    first_text = lines[start_idx][1]
 
-            if raw_val in ("|", ">"):
-                multiline_mode = raw_val
-                multiline_accumulator = []
-                continue
+    # Sequence / List Block
+    if first_text.startswith("- ") or first_text == "-":
+        result_list = []
+        idx = start_idx
+        while idx < len(lines):
+            indent, text = lines[idx]
+            if indent < base_indent:
+                break
+            if indent == base_indent and (text.startswith("- ") or text == "-"):
+                after_dash = text[2:].strip() if text.startswith("- ") else ""
+                idx += 1
 
-            if raw_val.startswith("[") and raw_val.endswith("]"):
-                inner = raw_val[1:-1].strip()
-                result[key] = (
-                    [x.strip().strip("'\"") for x in inner.split(",") if x.strip()]
-                    if inner
-                    else []
-                )
-                continue
+                # Mapping inside list item (e.g. "- id: turing1936")
+                if (
+                    after_dash
+                    and ":" in after_dash
+                    and not (
+                        after_dash.startswith('"')
+                        or after_dash.startswith("'")
+                        or after_dash.startswith("[")
+                    )
+                ):
+                    k, v = after_dash.split(":", 1)
+                    k = k.strip().strip("'\"")
+                    v = v.strip()
+                    item_dict = {}
 
-            if (raw_val.startswith('"') and raw_val.endswith('"')) or (
-                raw_val.startswith("'") and raw_val.endswith("'")
-            ):
-                raw_val = raw_val[1:-1]
+                    if v in ("|", ">"):
+                        sub_lines = []
+                        while idx < len(lines) and lines[idx][0] > indent:
+                            sub_lines.append(lines[idx][1])
+                            idx += 1
+                        item_dict[k] = (
+                            "\n".join(sub_lines) if v == "|" else " ".join(sub_lines)
+                        )
+                    elif v:
+                        item_dict[k] = parse_yaml_scalar(v)
+                    else:
+                        if idx < len(lines) and lines[idx][0] > indent:
+                            sub_val, idx = parse_yaml_block(lines, idx)
+                            item_dict[k] = sub_val
+                        else:
+                            item_dict[k] = ""
 
-            result[key] = raw_val
+                    # Collect remaining sibling attributes of this item
+                    while idx < len(lines) and lines[idx][0] > base_indent:
+                        sub_indent, sub_text = lines[idx]
+                        if (
+                            sub_indent > base_indent
+                            and ":" in sub_text
+                            and not (sub_text.startswith("- ") or sub_text == "-")
+                        ):
+                            sk, sv = sub_text.split(":", 1)
+                            sk = sk.strip().strip("'\"")
+                            sv = sv.strip()
+                            idx += 1
+                            if sv in ("|", ">"):
+                                sub_lines = []
+                                while idx < len(lines) and lines[idx][0] > sub_indent:
+                                    sub_lines.append(lines[idx][1])
+                                    idx += 1
+                                item_dict[sk] = (
+                                    "\n".join(sub_lines)
+                                    if sv == "|"
+                                    else " ".join(sub_lines)
+                                )
+                            elif sv:
+                                item_dict[sk] = parse_yaml_scalar(sv)
+                            else:
+                                if idx < len(lines) and lines[idx][0] > sub_indent:
+                                    sub_val, idx = parse_yaml_block(lines, idx)
+                                    item_dict[sk] = sub_val
+                                else:
+                                    item_dict[sk] = ""
+                        else:
+                            break
+                    result_list.append(item_dict)
+                elif after_dash:
+                    result_list.append(parse_yaml_scalar(after_dash))
+                else:
+                    if idx < len(lines) and lines[idx][0] > base_indent:
+                        sub_val, idx = parse_yaml_block(lines, idx)
+                        result_list.append(sub_val)
+                    else:
+                        result_list.append("")
+            else:
+                break
+        return result_list, idx
 
-    commit_multiline()
-    return result
+    # Mapping / Dict Block
+    result_dict = {}
+    idx = start_idx
+    while idx < len(lines):
+        indent, text = lines[idx]
+        if indent < base_indent:
+            break
+        if indent == base_indent:
+            if ":" in text and not (text.startswith("- ") or text == "-"):
+                k, v = text.split(":", 1)
+                k = k.strip().strip("'\"")
+                v = v.strip()
+                idx += 1
+                if v in ("|", ">"):
+                    sub_lines = []
+                    while idx < len(lines) and lines[idx][0] > base_indent:
+                        sub_lines.append(lines[idx][1])
+                        idx += 1
+                    result_dict[k] = (
+                        "\n".join(sub_lines) if v == "|" else " ".join(sub_lines)
+                    )
+                elif v:
+                    result_dict[k] = parse_yaml_scalar(v)
+                else:
+                    if idx < len(lines) and lines[idx][0] > base_indent:
+                        sub_val, idx = parse_yaml_block(lines, idx)
+                        result_dict[k] = sub_val
+                    else:
+                        result_dict[k] = ""
+            else:
+                idx += 1
+        else:
+            break
+    return result_dict, idx
+
+
+def parse_frontmatter_dict(text: str) -> dict:
+    """Parses YAML frontmatter using deterministic indentation-aware hierarchy."""
+    lines = extract_frontmatter_lines(text)
+    if not lines:
+        return {}
+    parsed, _ = parse_yaml_block(lines, 0)
+    return parsed if isinstance(parsed, dict) else {}
 
 
 def extract_frontmatter_metadata(
@@ -560,25 +731,26 @@ def recover_uncommitted_journal(content_root: Path, db: VaultDB) -> bool:
 
 def extract_embedded_reference_ids(content: str) -> set[str]:
     """Extracts reference IDs declared under frontmatter 'references:' block."""
-    clean_text = content.lstrip("\ufeff")
-    if not clean_text.startswith("---"):
-        return set()
-
-    parts = clean_text.split("---", 2)
-    if len(parts) < 3:
-        return set()
-
-    frontmatter = parts[1]
-    if "references:" not in frontmatter:
-        return set()
-
+    parsed = parse_frontmatter_dict(content)
+    refs = parsed.get("references")
     ids = set()
-    for m in re.finditer(
-        r"^\s*(?:-\s+)?id:\s*['\"]?([a-zA-Z0-9_:.#$%&-]+)['\"]?\s*$",
-        frontmatter,
-        re.MULTILINE,
-    ):
-        ids.add(m.group(1).strip())
+    if isinstance(refs, list):
+        for entry in refs:
+            if isinstance(entry, dict) and "id" in entry:
+                ids.add(str(entry["id"]).strip())
+            elif isinstance(entry, str) and entry.startswith("id:"):
+                ids.add(entry.split(":", 1)[1].strip().strip("'\""))
+
+    if not ids:
+        lines = extract_frontmatter_lines(content)
+        frontmatter_text = "\n".join(text for _, text in lines)
+        if "references:" in frontmatter_text:
+            for m in re.finditer(
+                r"^\s*(?:-\s+)?id:\s*['\"]?([a-zA-Z0-9_:.#$%&-]+)['\"]?\s*$",
+                frontmatter_text,
+                re.MULTILINE,
+            ):
+                ids.add(m.group(1).strip())
     return ids
 
 
