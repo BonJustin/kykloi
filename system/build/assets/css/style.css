@@ -181,3 +181,108 @@ footer {
 .csl-right-inline {
     display: inline;
 }
+
+/* --- Index Tabs Component (PicoCSS-aligned) --- */
+.tabs-container {
+    margin-top: calc(var(--pico-spacing) * 0.75);
+}
+
+.tab-list {
+    display: flex;
+    gap: calc(var(--pico-spacing) * 0.25);
+    border-bottom: 2px solid var(--pico-muted-border-color);
+    margin-bottom: var(--pico-spacing);
+    padding: 0;
+}
+
+.tab-list button[role="tab"] {
+    --pico-background-color: transparent;
+    --pico-border-color: transparent;
+    --pico-box-shadow: none;
+    width: auto;
+    margin-bottom: -2px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: calc(var(--pico-spacing) * 0.4) calc(var(--pico-spacing) * 0.75);
+    color: var(--pico-muted-color);
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: none;
+    transition: color var(--pico-transition), border-color var(--pico-transition);
+}
+
+.tab-list button[role="tab"]:hover {
+    --pico-background-color: transparent;
+    --pico-border-color: transparent;
+    color: var(--pico-color);
+    background: transparent;
+}
+
+.tab-list button[role="tab"][aria-selected="true"] {
+    --pico-background-color: transparent;
+    color: var(--pico-primary);
+    border-bottom: 2px solid var(--pico-primary);
+    background: transparent;
+}
+
+.tab-list button[role="tab"]:focus-visible {
+    outline: var(--pico-outline-width) solid var(--pico-primary);
+    outline-offset: 2px;
+}
+
+/* Tab Panels */
+[role="tabpanel"][hidden] {
+    display: none;
+}
+
+[role="tabpanel"]:focus {
+    outline: none;
+}
+
+/* Tag Cloud Styling */
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+    margin: 0;
+}
+
+.tag-list li {
+    margin: 0;
+    list-style: none;
+}
+
+.tag-pill {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.85rem;
+    font-family: var(--pico-font-family-monospace);
+    border: 1px solid var(--pico-muted-border-color);
+    border-radius: 2rem;
+    color: var(--pico-primary);
+    background: var(--pico-card-background-color, transparent);
+    cursor: pointer;
+    transition: background-color var(--pico-transition), border-color var(--pico-transition), color var(--pico-transition);
+}
+
+.tag-pill:hover {
+    background: var(--pico-primary);
+    border-color: var(--pico-primary);
+    color: var(--pico-primary-inverse);
+    text-decoration: none;
+}
+
+/* Intro Card */
+.intro-card {
+    padding: var(--pico-spacing);
+    border-left: 3px solid var(--pico-primary);
+    background: var(--pico-card-background-color, transparent);
+    border-radius: var(--pico-border-radius);
+    margin: 0;
+}

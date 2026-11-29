@@ -162,5 +162,64 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  function initTabs() {
+    const tabs = Array.from(document.querySelectorAll('.tab-list [role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('.tab-panels [role="tabpanel"]'));
+    if (tabs.length === 0 || panels.length === 0) return;
+
+    function activateTab(tab, focus = true) {
+      tabs.forEach((t) => {
+        t.setAttribute("aria-selected", "false");
+        t.setAttribute("tabindex", "-1");
+      });
+      panels.forEach((p) => p.setAttribute("hidden", "true"));
+
+      tab.setAttribute("aria-selected", "true");
+      tab.setAttribute("tabindex", "0");
+      const targetPanel = document.getElementById(tab.getAttribute("aria-controls"));
+      if (targetPanel) targetPanel.removeAttribute("hidden");
+      if (focus) tab.focus();
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => activateTab(tab, false));
+
+      tab.addEventListener("keydown", (e) => {
+        let nextIdx = null;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+        if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        if (e.key === "Home") nextIdx = 0;
+        if (e.key === "End") nextIdx = tabs.length - 1;
+
+        if (nextIdx !== null) {
+          e.preventDefault();
+          activateTab(tabs[nextIdx]);
+        }
+      });
+    });
+
+    const recentTab = document.getElementById("tab-recent");
+
+    // Automatically switch to Recent/Results tab when typing in search
+    bodyInput.addEventListener("input", () => {
+      if (bodyInput.value.trim() !== "" && recentTab && recentTab.getAttribute("aria-selected") !== "true") {
+        activateTab(recentTab, false);
+      }
+    });
+
+    // Clicking a tag pill populates search and switches to Recent/Results tab
+    document.addEventListener("click", (e) => {
+      const pill = e.target.closest(".tag-pill");
+      if (!pill) return;
+      e.preventDefault();
+      const tag = pill.dataset.tag || pill.textContent.replace(/^#/, "").trim();
+      bodyInput.value = tag;
+      if (recentTab) activateTab(recentTab, false);
+      debouncedSearch(tag, bodyResults);
+      bodyInput.focus();
+    });
+  }
+
+  initTabs();
   initWorker();
 });

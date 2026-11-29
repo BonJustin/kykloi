@@ -106,11 +106,94 @@
                     autofocus
                 />
 
-                <!-- Search Results & Recent Notes Container -->
-                <ul
-                    id="body-search-results"
-                    style="list-style: none; padding-left: 0; margin-top: 1rem"
-                ></ul>
+                <!-- Tab View Section -->
+                <div class="tabs-container">
+                    <nav class="tab-list" role="tablist" aria-label="Vault Views">
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-recent"
+                            aria-selected="true"
+                            aria-controls="panel-recent"
+                            tabindex="0"
+                        >
+                            Recent Notes
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-tags"
+                            aria-selected="false"
+                            aria-controls="panel-tags"
+                            tabindex="-1"
+                        >
+                            Topics &amp; Tags
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-about"
+                            aria-selected="false"
+                            aria-controls="panel-about"
+                            tabindex="-1"
+                        >
+                            About
+                        </button>
+                    </nav>
+
+                    <div class="tab-panels">
+                        <!-- 1. Recent Notes Panel -->
+                        <section
+                            role="tabpanel"
+                            id="panel-recent"
+                            aria-labelledby="tab-recent"
+                            tabindex="0"
+                        >
+                            <ul
+                                id="body-search-results"
+                                style="list-style: none; padding-left: 0; margin-top: 0.5rem"
+                            ></ul>
+                        </section>
+
+                        <!-- 2. Topics & Tags Panel -->
+                        <section
+                            role="tabpanel"
+                            id="panel-tags"
+                            aria-labelledby="tab-tags"
+                            tabindex="0"
+                            hidden
+                        >
+                            <nav class="tag-cloud" aria-label="All Tags">
+                                <ul class="tag-list">
+                                    <li><a href="#" class="tag-pill" data-tag="architecture">#architecture</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="cryptography">#cryptography</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="guides">#guides</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="notes">#notes</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="philosophy">#philosophy</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="projects">#projects</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="research">#research</a></li>
+                                    <li><a href="#" class="tag-pill" data-tag="sqlite">#sqlite</a></li>
+                                </ul>
+                            </nav>
+                        </section>
+
+                        <!-- 3. Introductory Paragraph Panel -->
+                        <section
+                            role="tabpanel"
+                            id="panel-about"
+                            aria-labelledby="tab-about"
+                            tabindex="0"
+                            hidden
+                        >
+                            <article class="intro-card">
+                                <p>
+                                    Welcome to the vault. This digital notebook contains thoughts, research, and documentation.
+                                    Use the search bar above to query notes directly (shortcut <kbd>/</kbd>), or browse recent items and topics using the tabs.
+                                </p>
+                            </article>
+                        </section>
+                    </div>
+                </div>
             </div>
         </main>
 
