@@ -2074,6 +2074,40 @@ def main():
             tags_html = '                                    <li class="empty-tags-hint" style="list-style: none; color: var(--pico-muted-color); font-size: 0.9rem;">No tags found.</li>'
 
         # -------------------------------------------------------------------
+        # Compile About Tab Content (system/about.md) via Pandoc
+        # -------------------------------------------------------------------
+        about_md_path = SYSTEM_DIR / "about.md"
+        if about_md_path.is_file():
+            about_cmd = [
+                pandoc_bin,
+                str(about_md_path),
+                "--defaults",
+                str(DEFAULTS_YAML),
+                "--lua-filter",
+                str(LUA_FILTER),
+                "--math-method=katex:assets/katex/",
+            ]
+            res = subprocess.run(about_cmd, capture_output=True, text=True)
+            if res.returncode == 0 and res.stdout.strip():
+                about_html = res.stdout.strip()
+            else:
+                log.warning(
+                    "Failed to compile system/about.md with Pandoc (%s); using fallback.",
+                    res.stderr.strip(),
+                )
+                about_html = (
+                    "<p>Welcome to Kykloi!</p>\n"
+                    "<p>Use the search bar above to query titles, keywords, or dates, "
+                    "or browse recent items and topics using the tabs above.</p>"
+                )
+        else:
+            about_html = (
+                "<p>Welcome to Kykloi!</p>\n"
+                "<p>Use the search bar above to query titles, keywords, or dates, "
+                "or browse recent items and topics using the tabs above.</p>"
+            )
+
+        # -------------------------------------------------------------------
         # Static Assets Sync (UI Functional & Root Icons)
         # -------------------------------------------------------------------
         for folder_name, cat in [("assets", "asset"), ("root", "asset")]:
@@ -2098,6 +2132,7 @@ def main():
                             )
                             .replace("{{BRAND_TEXT}}", vault_config["brand_text"])
                             .replace("{{TAGS_LIST}}", tags_html)
+                            .replace("{{ABOUT_CONTENT}}", about_html)
                         )
                         transformed_bytes = transformed_text.encode("utf-8")
                         h = hashlib.sha256(transformed_bytes).hexdigest()

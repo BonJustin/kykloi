@@ -144,6 +144,14 @@ main p > img {
     align-items: baseline;
 }
 
+pre {
+    --pico-code-background-color: rgb(26, 30.5, 40.25);
+    --pico-code-color: #e6edf3;
+    border: 1px solid var(--pico-muted-border-color);
+    font-size:0.7 rem;
+    line-height: 1.45;
+}
+
 footer {
     color: var(--pico-muted-color);
 }
@@ -288,7 +296,7 @@ footer {
     text-decoration: none;
 }
 
-/* Intro Card */
+/* Intro Card
 .intro-card {
     padding: var(--pico-spacing);
     border-left: 3px solid var(--pico-primary);
@@ -296,3 +304,8 @@ footer {
     border-radius: var(--pico-border-radius);
     margin: 0;
 }
+
+.intro-card > :last-child {
+    margin-bottom: 0;
+}
+*/
