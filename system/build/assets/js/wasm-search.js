@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const bodyInput = document.getElementById("body-search-input");
   const bodyResults = document.getElementById("body-search-results");
   const navSearchBtn = document.getElementById("nav-search-btn");
+  const recentTab = document.getElementById("tab-recent");
 
   // Exit immediately if this page does not contain the Search Hub input
   if (!bodyInput || !bodyResults) return;
@@ -108,6 +109,10 @@ document.addEventListener("DOMContentLoaded", () => {
         </li>`;
     }
 
+    if (recentTab) {
+      recentTab.textContent = isDefault ? "Recent" : "Results";
+    }
+
     container.innerHTML = headerHtml + itemsHtml;
   }
 
@@ -132,7 +137,19 @@ document.addEventListener("DOMContentLoaded", () => {
   const debouncedSearch = debounce(dispatchSearch, 120);
 
   bodyInput.addEventListener("input", (e) => {
+    const hasQuery = e.target.value.trim() !== "";
+    if (recentTab) {
+      recentTab.textContent = hasQuery ? "Results" : "Recent";
+    }
     debouncedSearch(e.target.value, bodyResults);
+  });
+
+  bodyInput.addEventListener("search", () => {
+    const hasQuery = bodyInput.value.trim() !== "";
+    if (recentTab) {
+      recentTab.textContent = hasQuery ? "Results" : "Recent";
+    }
+    debouncedSearch(bodyInput.value, bodyResults);
   });
 
   if (navSearchBtn) {
@@ -198,23 +215,24 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    const recentTab = document.getElementById("tab-recent");
-
-    // Automatically switch to Recent/Results tab when typing in search
+    // Automatically switch to Results tab when typing in search
     bodyInput.addEventListener("input", () => {
       if (bodyInput.value.trim() !== "" && recentTab && recentTab.getAttribute("aria-selected") !== "true") {
         activateTab(recentTab, false);
       }
     });
 
-    // Clicking a tag pill populates search and switches to Recent/Results tab
+    // Clicking a tag pill populates search and switches to Results tab
     document.addEventListener("click", (e) => {
       const pill = e.target.closest(".tag-pill");
       if (!pill) return;
       e.preventDefault();
       const tag = pill.dataset.tag || pill.textContent.replace(/^#/, "").trim();
       bodyInput.value = tag;
-      if (recentTab) activateTab(recentTab, false);
+      if (recentTab) {
+        recentTab.textContent = "Results";
+        activateTab(recentTab, false);
+      }
       debouncedSearch(tag, bodyResults);
       bodyInput.focus();
     });
