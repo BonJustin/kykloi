@@ -93,7 +93,6 @@
                 <header id="title-block-header">
                     <h1 class="title">{{VAULT_TITLE}}</h1>
                 </header>
-
                 <!-- Search Hub Input with autofocus -->
                 <input
                     type="search"
@@ -105,19 +104,28 @@
                     spellcheck="false"
                     autofocus
                 />
-
                 <!-- Tab View Section -->
                 <div class="tabs-container">
                     <nav class="tab-list" role="tablist" aria-label="Vault Views">
                         <button
                             type="button"
                             role="tab"
-                            id="tab-recent"
+                            id="tab-about"
                             aria-selected="true"
-                            aria-controls="panel-recent"
+                            aria-controls="panel-about"
                             tabindex="0"
                         >
-                            Recent Notes
+                            About
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-recent"
+                            aria-selected="false"
+                            aria-controls="panel-recent"
+                            tabindex="-1"
+                        >
+                            Recent
                         </button>
                         <button
                             type="button"
@@ -127,35 +135,40 @@
                             aria-controls="panel-tags"
                             tabindex="-1"
                         >
-                            Topics &amp; Tags
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            id="tab-about"
-                            aria-selected="false"
-                            aria-controls="panel-about"
-                            tabindex="-1"
-                        >
-                            About
+                            Keywords
                         </button>
                     </nav>
-
                     <div class="tab-panels">
-                        <!-- 1. Recent Notes Panel -->
+                        <!-- 1. About -->
+                        <section
+                            role="tabpanel"
+                            id="panel-about"
+                            aria-labelledby="tab-about"
+                            tabindex="0"
+                        >
+                            <article class="intro-card">
+                                <p>
+                                    Welcome to Kykloi!
+                                </p>
+                                <p>
+                                    Use the search bar above to query titles, keywords, or dates, or browse recent items and topics using the tabs above.
+                                </p>
+                            </article>
+                        </section>
+                        <!-- 2. Recent -->
                         <section
                             role="tabpanel"
                             id="panel-recent"
                             aria-labelledby="tab-recent"
                             tabindex="0"
+                            hidden
                         >
                             <ul
                                 id="body-search-results"
                                 style="list-style: none; padding-left: 0; margin-top: 0.5rem"
                             ></ul>
                         </section>
-
-                        <!-- 2. Topics & Tags Panel -->
+                        <!-- 3. Keywords -->
                         <section
                             role="tabpanel"
                             id="panel-tags"
@@ -169,27 +182,10 @@
                                 </ul>
                             </nav>
                         </section>
-
-                        <!-- 3. Introductory Paragraph Panel -->
-                        <section
-                            role="tabpanel"
-                            id="panel-about"
-                            aria-labelledby="tab-about"
-                            tabindex="0"
-                            hidden
-                        >
-                            <article class="intro-card">
-                                <p>
-                                    Welcome to the vault. This digital notebook contains thoughts, research, and documentation.
-                                    Use the search bar above to query notes directly (shortcut <kbd>/</kbd>), or browse recent items and topics using the tabs.
-                                </p>
-                            </article>
-                        </section>
                     </div>
                 </div>
             </div>
         </main>
-
         <footer class="container">
             <hr />
             <div class="grid">
