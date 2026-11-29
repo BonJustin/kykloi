@@ -199,6 +199,7 @@ footer {
     --pico-background-color: transparent;
     --pico-border-color: transparent;
     --pico-box-shadow: none;
+    --pico-color: var(--pico-muted-color);
     width: auto;
     margin-bottom: -2px;
     background: transparent;
@@ -215,18 +216,27 @@ footer {
     transition: color var(--pico-transition), border-color var(--pico-transition);
 }
 
-.tab-list button[role="tab"]:hover {
+.tab-list button[role="tab"]:is(:hover, :active, :focus) {
     --pico-background-color: transparent;
     --pico-border-color: transparent;
-    color: var(--pico-color);
+    --pico-box-shadow: none;
     background: transparent;
 }
 
+.tab-list button[role="tab"]:hover {
+    color: var(--pico-contrast);
+    --pico-color: var(--pico-contrast);
+}
+
 .tab-list button[role="tab"][aria-selected="true"] {
-    --pico-background-color: transparent;
     color: var(--pico-primary);
+    --pico-color: var(--pico-primary);
     border-bottom: 2px solid var(--pico-primary);
-    background: transparent;
+}
+
+.tab-list button[role="tab"][aria-selected="true"]:hover {
+    color: var(--pico-primary);
+    --pico-color: var(--pico-primary);
 }
 
 .tab-list button[role="tab"]:focus-visible {

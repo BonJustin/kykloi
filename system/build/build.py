@@ -17,6 +17,7 @@ import ctypes
 import ctypes.util
 import getpass
 import hashlib
+import html
 import json
 import logging
 import multiprocessing
@@ -2051,6 +2052,28 @@ def main():
         expected_outputs.add(SEARCH_DB_FILE.resolve())
 
         # -------------------------------------------------------------------
+        # Pre-compile Alphabetical Lowercase Tag List
+        # -------------------------------------------------------------------
+        unique_tags: set[str] = set()
+        for rec in md_records:
+            meta = doc_metadata_map.get(rec.canonical_filename)
+            if not meta or not meta.keywords:
+                continue
+            for token in re.split(r"[,;\s]+", meta.keywords):
+                cleaned = token.strip().lstrip("#").strip().lower()
+                if cleaned:
+                    unique_tags.add(cleaned)
+
+        if unique_tags:
+            sorted_tags = sorted(unique_tags)
+            tags_html = "\n".join(
+                f'                                    <li><a href="#" class="tag-pill" data-tag="{html.escape(t, quote=True)}">#{html.escape(t)}</a></li>'
+                for t in sorted_tags
+            )
+        else:
+            tags_html = '                                    <li class="empty-tags-hint" style="list-style: none; color: var(--pico-muted-color); font-size: 0.9rem;">No tags found.</li>'
+
+        # -------------------------------------------------------------------
         # Static Assets Sync (UI Functional & Root Icons)
         # -------------------------------------------------------------------
         for folder_name, cat in [("assets", "asset"), ("root", "asset")]:
@@ -2069,9 +2092,13 @@ def main():
                     is_templated = p.name in ("index.html", "site.webmanifest")
                     if is_templated:
                         raw_text = p.read_text(encoding="utf-8")
-                        transformed_text = raw_text.replace(
-                            "{{VAULT_TITLE}}", vault_config["vault_title"]
-                        ).replace("{{BRAND_TEXT}}", vault_config["brand_text"])
+                        transformed_text = (
+                            raw_text.replace(
+                                "{{VAULT_TITLE}}", vault_config["vault_title"]
+                            )
+                            .replace("{{BRAND_TEXT}}", vault_config["brand_text"])
+                            .replace("{{TAGS_LIST}}", tags_html)
+                        )
                         transformed_bytes = transformed_text.encode("utf-8")
                         h = hashlib.sha256(transformed_bytes).hexdigest()
                     else:
