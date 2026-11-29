@@ -17,7 +17,7 @@ async function initDatabase(dbUrl) {
     });
   }
 
-  const response = await fetch(dbUrl);
+  const response = await fetch(dbUrl, {cache: "no-cache"});
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} fetching search index from ${dbUrl}`);
   }
