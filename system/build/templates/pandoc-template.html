@@ -62,7 +62,10 @@
         <script src="$relative_root$assets/js/decrypt.js" defer></script>
         $endif$
 
-        $for(header-includes)$ $header-includes$ $endfor$ $if(math)$ $math$
+        $for(header-includes)$ $header-includes$ $endfor$
+        $if(math)$
+        $math$
+        <script defer src="$relative_root$assets/katex/contrib/mhchem.min.js"></script>
         $endif$
     </head>
 
