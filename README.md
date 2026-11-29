@@ -48,8 +48,7 @@ kykloi/
     │   ├── slugify.py          # Deterministic stem slugification routines
     │   └── vault-index.db      # SQLite ledger index file
     └── tools/                  # Offline runtime management
-        ├── fetch-tools.py      # Portable toolchain fetcher script
-        ├── fetch_tools.py      # Toolchain download and hash verification routines
+        ├── fetch-tools.py      # Portable toolchain fetcher and hash verification
         ├── verify-manifest.py  # Checksum integrity auditor for downloaded archives
         ├── tools-manifest.json # Cryptographic manifest of portable Python & Pandoc archives
         └── archives/           # Local staging cache for pre-packaged toolchain tarballs
