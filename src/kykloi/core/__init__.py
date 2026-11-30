@@ -1,0 +1,56 @@
+"""
+kykloi.core - Core domain models, metadata extractors, and formatting utilities.
+Part of Project Kykloi.
+"""
+
+from .citations import (
+    BIB_ENTRY_PATTERN,
+    CITATION_PATTERN,
+    CITEKEY_PATTERN,
+    CitationDiagnostic,
+    audit_citations,
+    extract_bibtex_keys,
+    extract_citation_keys_with_lines,
+    extract_embedded_reference_ids,
+)
+from .frontmatter import (
+    extract_frontmatter_lines,
+    extract_frontmatter_metadata,
+    parse_frontmatter_dict,
+    parse_yaml_block,
+    parse_yaml_scalar,
+    split_flow_items,
+)
+from .logger import get_logger, setup_logging, timed_step
+from .slugify import (
+    is_valid_stem,
+    sanitize_path_segments,
+    slugify_stem,
+)
+
+__all__ = [
+    # Frontmatter & YAML
+    "split_flow_items",
+    "parse_yaml_scalar",
+    "extract_frontmatter_lines",
+    "parse_yaml_block",
+    "parse_frontmatter_dict",
+    "extract_frontmatter_metadata",
+    # Citations
+    "CITATION_PATTERN",
+    "BIB_ENTRY_PATTERN",
+    "CITEKEY_PATTERN",
+    "CitationDiagnostic",
+    "extract_bibtex_keys",
+    "extract_citation_keys_with_lines",
+    "extract_embedded_reference_ids",
+    "audit_citations",
+    # Slugify & Path Sanitization
+    "is_valid_stem",
+    "slugify_stem",
+    "sanitize_path_segments",
+    # Logging
+    "get_logger",
+    "setup_logging",
+    "timed_step",
+]

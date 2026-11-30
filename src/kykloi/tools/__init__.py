@@ -7,6 +7,12 @@ import importlib.util
 import sys
 from pathlib import Path
 
+from .pandoc import (
+    MIN_PANDOC_VERSION,
+    probe_pandoc_version,
+    resolve_pandoc_binary,
+)
+
 _SCRIPT_PATH = Path(__file__).resolve().parent / "fetch-tools.py"
 _SPEC = importlib.util.spec_from_file_location("kykloi.tools.fetch_tools", _SCRIPT_PATH)
 if _SPEC is None or _SPEC.loader is None:
@@ -27,9 +33,12 @@ fetch_binaries = _MODULE.fetch_binaries
 __all__ = [
     "ARCHIVES_DIR",
     "MANIFEST_PATH",
+    "MIN_PANDOC_VERSION",
     "compute_sha256",
     "detect_host_targets",
     "download_file",
     "ensure_host_pandoc",
     "fetch_binaries",
+    "probe_pandoc_version",
+    "resolve_pandoc_binary",
 ]
