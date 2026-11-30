@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (type === "error") {
           console.error("[Kykloi Search] Worker initialization failed:", error);
           bodyResults.innerHTML = `
-            <li style="list-style: none; padding: 1rem 0; color: var(--pico-color-red-500); text-align: center;">
+            <li class="search-result-message error">
               Search index unavailable: ${escapeHtml(error)}
             </li>`;
           return;
@@ -68,7 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderResults(hits, hasMore, query, isDefault, container) {
     if (!hits || hits.length === 0) {
       container.innerHTML = `
-        <li style="list-style: none; padding: 1.5rem 0; text-align: center; color: var(--pico-muted-color);">
+        <li class="search-result-message">
           No documents matching "<strong>${escapeHtml(query.trim())}</strong>"
         </li>`;
       return;
@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let headerHtml = "";
     if (isDefault) {
       headerHtml = `
-        <li style="list-style: none; padding: 0.25rem 0 0.5rem 0; margin-bottom: 0.5rem; color: var(--pico-muted-color); font-size: 0.8rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 2px solid var(--pico-muted-border-color);">
+        <li class="search-results-header">
           Recent Notes (${hits.length})
         </li>`;
     }
@@ -89,13 +89,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const title = item.title || item.url;
 
         const dateHtml = item.date_edtf
-          ? `<time style="opacity: 0.65; font-size: 0.85em; margin-left: 0.5rem; font-family: monospace;">(${escapeHtml(item.date_edtf)})</time>`
+          ? `<time class="search-result-date">(${escapeHtml(item.date_edtf)})</time>`
           : "";
 
         return `
-          <li style="list-style: none; border-bottom: 1px solid var(--pico-muted-border-color); padding: 0.6rem 0;">
-            <a href="${targetUrl}" style="text-decoration: none; display: block;">
-              <span style="color: var(--pico-primary); font-weight: bold;">${escapeHtml(title)}</span>
+          <li class="search-result-item">
+            <a href="${targetUrl}" class="search-result-link">
+              <span class="search-result-title">${escapeHtml(title)}</span>
               ${dateHtml}
             </a>
           </li>`;
@@ -104,7 +104,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (hasMore) {
       itemsHtml += `
-        <li style="list-style: none; padding: 0.75rem 0; text-align: center; color: var(--pico-muted-color); font-size: 0.85rem;">
+        <li class="search-result-message">
           Showing top 100 results. Refine your query for more specific matches.
         </li>`;
     }
