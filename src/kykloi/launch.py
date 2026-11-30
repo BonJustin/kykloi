@@ -18,45 +18,43 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
-# ===========================================================================
-# 1. PATH RESOLUTION, MODULE SETUP & DEFENSIVE MIME REGISTRATION
-# ===========================================================================
-SYSTEM_DIR = Path(__file__).resolve().parent
-ROOT_DIR = SYSTEM_DIR.parent
-CONTENT_DIR = ROOT_DIR / "content"
-DIST_DIR = ROOT_DIR / "dist"
-BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
-NORM_DB_PATH = SYSTEM_DIR / "normalize" / "vault-index.db"
-
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-if str(SYSTEM_DIR) not in sys.path:
-    sys.path.insert(0, str(SYSTEM_DIR))
-if str(SYSTEM_DIR / "build") not in sys.path:
-    sys.path.insert(0, str(SYSTEM_DIR / "build"))
-
-from logger import get_logger, setup_logging
-
-from system.backup import (
+from kykloi.backup import (
     create_vault_backup,
     prune_previous_backups,
     run_interactive_backup,
 )
-from system.build import (
+from kykloi.build import (
     ACTIVE_ENGINE_NAME,
     CONFIG_PATH,
     _resolve_active_crypto_engine,
     load_vault_config,
     save_vault_config,
 )
-from system.normalize.cli import (
+
+# ===========================================================================
+# 1. PATH RESOLUTION, MODULE SETUP & DEFENSIVE MIME REGISTRATION
+# ===========================================================================
+from kykloi.logger import get_logger, setup_logging
+from kykloi.normalize.cli import (
     recover_uncommitted_journal,
     run_audit,
     run_normalization_pipeline,
     scaffold_new_document,
 )
-from system.normalize.db import VaultDB
-from system.normalize.scanner import is_junk_path
+from kykloi.normalize.db import VaultDB
+from kykloi.normalize.scanner import is_junk_path
+from kykloi.paths import (
+    BUILD_DIR,
+    CONTENT_DIR,
+    DIST_DIR,
+    NORM_DB_PATH,
+    TOOLS_DIR,
+)
+from kykloi.paths import (
+    PROJECT_ROOT as ROOT_DIR,
+)
+
+BUILD_SCRIPT = BUILD_DIR / "build.py"
 
 mimetypes.init()
 mimetypes.add_type("application/wasm", ".wasm")
@@ -367,11 +365,11 @@ def ensure_host_pandoc_staged() -> bool:
     """
     logger = get_logger("launcher")
     try:
-        from system.tools import ensure_host_pandoc
+        from kykloi.tools import ensure_host_pandoc
 
         ok, dest_path = ensure_host_pandoc(
-            manifest_path=ROOT_DIR / "system" / "tools" / "tools-manifest.json",
-            archives_dir=ROOT_DIR / "system" / "tools" / "archives",
+            manifest_path=TOOLS_DIR / "tools-manifest.json",
+            archives_dir=TOOLS_DIR / "archives",
             quiet=False,
         )
         if not ok:
@@ -762,7 +760,7 @@ def interactive_menu(
                 print()
                 continue
             if sub_choice == "1":
-                from system.tools import fetch_binaries
+                from kykloi.tools import fetch_binaries
 
                 code = fetch_binaries(all_platforms=True)
                 if code == 0:
@@ -770,7 +768,7 @@ def interactive_menu(
                 else:
                     logger.warning("One or more toolchain archives failed to download.")
             elif sub_choice == "2":
-                from system.tools import fetch_binaries
+                from kykloi.tools import fetch_binaries
 
                 code = fetch_binaries(all_platforms=False)
                 if code == 0:
@@ -787,7 +785,7 @@ def main():
     args = parse_args()
 
     if args.fetch_all or args.fetch_host:
-        from system.tools import fetch_binaries
+        from kykloi.tools import fetch_binaries
 
         target_all = bool(args.fetch_all)
         scope = "complete multi-platform" if target_all else "host"

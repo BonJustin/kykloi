@@ -33,24 +33,34 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Tuple
 
-APP_DIR = Path(__file__).resolve().parent
-SYSTEM_DIR = APP_DIR.parent
-PROJECT_ROOT = SYSTEM_DIR.parent
-
-# Register project root and system subsystems on sys.path
-for path_entry in (PROJECT_ROOT, SYSTEM_DIR, APP_DIR):
-    if str(path_entry) not in sys.path:
-        sys.path.insert(0, str(path_entry))
-
-from logger import get_logger, setup_logging, timed_step
-
-from system.normalize.cli import (
+from kykloi.logger import get_logger, setup_logging, timed_step
+from kykloi.normalize.cli import (
     extract_frontmatter_metadata,
     recover_uncommitted_journal,
     sync_db_with_disk,
 )
-from system.normalize.db import BuildArtifactRecord, VaultDB
-from system.normalize.scanner import is_junk_path
+from kykloi.normalize.db import BuildArtifactRecord, VaultDB
+from kykloi.normalize.scanner import is_junk_path
+from kykloi.paths import (
+    ABOUT_MD_PATH,
+    PROJECT_ROOT,
+    TOOLS_DIR,
+)
+from kykloi.paths import (
+    BUILD_DIR as APP_DIR,
+)
+from kykloi.paths import (
+    CONFIG_PATH as DEFAULT_CONFIG_PATH,
+)
+from kykloi.paths import (
+    CONTENT_DIR as DEFAULT_CONTENT_DIR,
+)
+from kykloi.paths import (
+    DIST_DIR as DEFAULT_DIST_DIR,
+)
+from kykloi.paths import (
+    NORM_DB_PATH as DEFAULT_NORM_DB,
+)
 
 # ===========================================================================
 # 1. PURE-PYTHON AES-256-GCM ENGINE & TABLE-DRIVEN GHASH (TIER 3 BASELINE)
@@ -996,19 +1006,15 @@ def verify_cryptographic_engine():
 # 4. PATHS & PIPELINE DEFINITIONS
 # ===========================================================================
 
-SRC = Path(os.environ.get("KYKLOI_CONTENT_DIR", PROJECT_ROOT / "content")).resolve()
-DST = Path(os.environ.get("KYKLOI_DIST_DIR", PROJECT_ROOT / "dist")).resolve()
-NORM_DB_PATH = Path(
-    os.environ.get("KYKLOI_DB_PATH", SYSTEM_DIR / "normalize" / "vault-index.db")
-).resolve()
+SRC = Path(os.environ.get("KYKLOI_CONTENT_DIR", DEFAULT_CONTENT_DIR)).resolve()
+DST = Path(os.environ.get("KYKLOI_DIST_DIR", DEFAULT_DIST_DIR)).resolve()
+NORM_DB_PATH = Path(os.environ.get("KYKLOI_DB_PATH", DEFAULT_NORM_DB)).resolve()
 
 DEFAULTS_YAML = APP_DIR / "html-config.yaml"
 DEFAULT_TEMPLATE = APP_DIR / "templates" / "pandoc-template.html"
 LUA_FILTER = APP_DIR / "translate-links.lua"
 SEARCH_DB_FILE = DST / "search.db"
-CONFIG_PATH = Path(
-    os.environ.get("KYKLOI_CONFIG_PATH", SYSTEM_DIR / "config.json")
-).resolve()
+CONFIG_PATH = Path(os.environ.get("KYKLOI_CONFIG_PATH", DEFAULT_CONFIG_PATH)).resolve()
 
 DEFAULT_CONFIG = {
     "vault_title": "Κύκλοι",
@@ -1178,8 +1184,8 @@ def resolve_pandoc_binary(root_dir: Path) -> str:
     target = f"{'macos' if system == 'darwin' else system}-{arch}"
     pandoc_target = "windows-x86_64" if target == "windows-arm64" else target
 
-    archives_dir = root_dir / "system" / "tools" / "archives"
-    manifest_path = root_dir / "system" / "tools" / "tools-manifest.json"
+    archives_dir = TOOLS_DIR / "archives"
+    manifest_path = TOOLS_DIR / "tools-manifest.json"
     log = get_logger("pandoc")
     force_fallback = os.environ.get("KYKLOI_FORCE_FALLBACK") == "1"
 
@@ -1315,7 +1321,7 @@ def resolve_pandoc_binary(root_dir: Path) -> str:
             archive_name,
         )
         try:
-            from system.tools import ensure_host_pandoc
+            from kykloi.tools import ensure_host_pandoc
 
             ok, fetched = ensure_host_pandoc(
                 manifest_path=manifest_path,
@@ -2076,7 +2082,7 @@ def main():
         # -------------------------------------------------------------------
         # Compile About Tab Content (system/about.md) via Pandoc
         # -------------------------------------------------------------------
-        about_md_path = SYSTEM_DIR / "about.md"
+        about_md_path = ABOUT_MD_PATH
         if about_md_path.is_file():
             about_cmd = [
                 pandoc_bin,

@@ -14,19 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from system.normalize.db import DocMetadataRecord, FileRecord, VaultDB
-
-try:
-    from system.logger import get_logger
-except ImportError:
-    from logger import get_logger
-from system.normalize.engine import ActionType, DiffPlan, compute_diff
-from system.normalize.graph import (
+from kykloi.logger import get_logger
+from kykloi.normalize.db import DocMetadataRecord, FileRecord, VaultDB
+from kykloi.normalize.engine import ActionType, DiffPlan, compute_diff
+from kykloi.normalize.graph import (
     BrokenLinkDiagnostic,
     LinkHealingPlan,
     LinkPatch,
@@ -35,13 +26,14 @@ from system.normalize.graph import (
     plan_link_healing,
     to_link_records,
 )
-from system.normalize.scanner import (
+from kykloi.normalize.scanner import (
     MARKDOWN_EXTENSIONS,
     ScannedFile,
     VaultScanResult,
     scan_vault,
 )
-from system.normalize.slugify import slugify_stem
+from kykloi.normalize.slugify import slugify_stem
+from kykloi.paths import CONTENT_DIR, LOGS_DIR, NORM_DB_PATH
 
 CITATION_PATTERN = re.compile(
     r"(?:\[@[a-zA-Z0-9_:.#$%&-]+|(?<!\w)@[a-zA-Z0-9_:.#$%&-]+)"
@@ -1125,7 +1117,7 @@ def run_audit(
             boundary_violations=boundary_violations,
         )
 
-        broken_links_log_path = PROJECT_ROOT / "logs" / "broken-links.log"
+        broken_links_log_path = LOGS_DIR / "broken-links.log"
         write_broken_links_report(
             boundary_violations=boundary_violations,
             broken_links=diagnostics,
@@ -1187,7 +1179,7 @@ def run_normalization_pipeline(
             boundary_violations=boundary_violations,
         )
 
-        broken_links_log_path = PROJECT_ROOT / "logs" / "broken-links.log"
+        broken_links_log_path = LOGS_DIR / "broken-links.log"
         write_broken_links_report(
             boundary_violations=boundary_violations,
             broken_links=diagnostics,
@@ -1301,14 +1293,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--vault-dir",
         type=Path,
-        default=PROJECT_ROOT / "content",
+        default=CONTENT_DIR,
         help="Path to content vault directory (default: content/)",
     )
     parser.add_argument(
         "--db-path",
         type=Path,
-        default=SCRIPT_DIR / "vault-index.db",
-        help="Path to SQLite ledger (default: system/normalize/vault-index.db)",
+        default=NORM_DB_PATH,
+        help="Path to SQLite ledger (default: src/kykloi/normalize/vault-index.db)",
     )
     parser.add_argument(
         "--audit",

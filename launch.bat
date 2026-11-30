@@ -57,7 +57,8 @@ goto hydrate_runtime_start
 
 :host_python_found
 echo [Kykloi] Using host Python runtime: !HOST_EXEC! (!HOST_MAJOR!.!HOST_MINOR!)
-!HOST_EXEC! "%SCRIPT_DIR%system\launch.py" %PASSTHROUGH_ARGS%
+set "PYTHONPATH=%SCRIPT_DIR%src;%PYTHONPATH%"
+!HOST_EXEC! -m kykloi.launch %PASSTHROUGH_ARGS%
 exit /b !ERRORLEVEL!
 
 :hydrate_runtime_start
@@ -107,13 +108,13 @@ if "%ARCHIVE_NAME%"=="" (
     exit /b 1
 )
 
-set "ARCHIVE_PY=%SCRIPT_DIR%system\tools\archives\%ARCHIVE_NAME%"
+set "ARCHIVE_PY=%SCRIPT_DIR%src\kykloi\tools\archives\%ARCHIVE_NAME%"
 
 if not exist "%ARCHIVE_PY%" (
     if not "%DOWNLOAD_URL%"=="" (
         echo [Kykloi] Runtime archive not found locally: %ARCHIVE_NAME%
         echo [Kykloi] Downloading portable Python from release mirror...
-        if not exist "%SCRIPT_DIR%system\tools\archives" mkdir "%SCRIPT_DIR%system\tools\archives"
+        if not exist "%SCRIPT_DIR%src\kykloi\tools\archives" mkdir "%SCRIPT_DIR%src\kykloi\tools\archives"
         where curl >nul 2>&1
         if !ERRORLEVEL! equ 0 (
             curl.exe -fSL "%DOWNLOAD_URL%" -o "%ARCHIVE_PY%"
@@ -170,7 +171,8 @@ tar -xzf "%ARCHIVE_PY%" -C "%RUNTIME_ROOT%" --strip-components=1
 
 :execute_runtime
 echo [Kykloi] Using fallback Python runtime: %LOCAL_PY%
-"%LOCAL_PY%" "%SCRIPT_DIR%system\launch.py" %PASSTHROUGH_ARGS%
+set "PYTHONPATH=%SCRIPT_DIR%src;%PYTHONPATH%"
+"%LOCAL_PY%" -m kykloi.launch %PASSTHROUGH_ARGS%
 exit /b %ERRORLEVEL%
 
 :: ---------------------------------------------------------------------------

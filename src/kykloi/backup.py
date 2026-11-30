@@ -11,27 +11,14 @@ import datetime
 import hashlib
 import os
 import stat
-import sys
 import time
 import zipfile
 from pathlib import Path
 
-# Set up module path resolution
-SYSTEM_DIR = Path(__file__).resolve().parent
-ROOT_DIR = SYSTEM_DIR.parent
-CONTENT_DIR = ROOT_DIR / "content"
-DEFAULT_BACKUP_DIR = ROOT_DIR / "backups"
-
-for p in (ROOT_DIR, SYSTEM_DIR):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
-
-from logger import get_logger  # noqa: E402
-
-try:
-    from system.normalize.scanner import is_junk_path  # noqa: E402
-except ImportError:
-    from normalize.scanner import is_junk_path  # noqa: E402
+from kykloi.logger import get_logger
+from kykloi.normalize.scanner import is_junk_path
+from kykloi.paths import BACKUPS_DIR as DEFAULT_BACKUP_DIR
+from kykloi.paths import CONTENT_DIR
 
 
 def create_vault_backup(

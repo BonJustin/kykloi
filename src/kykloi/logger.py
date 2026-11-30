@@ -12,11 +12,13 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from kykloi.paths import LOGS_DIR
+
 # Enable Virtual Terminal Processing on Windows 10+ for ANSI escape codes
 if sys.platform == "win32":
     os.system("")
 
-DEFAULT_LOG_FILE = Path(__file__).resolve().parent.parent / "logs" / "kykloi.log"
+DEFAULT_LOG_FILE = LOGS_DIR / "kykloi.log"
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024  # 5 MiB threshold
 DEFAULT_PRUNE_RATIO = 0.5  # Retain newest 50% when threshold is breached
 

@@ -46,8 +46,8 @@ backups/*
 *.zip.sha256
 
 # --- Portable Toolchain Archives ---
-system/tools/archives/*
-!system/tools/archives/.gitkeep
+src/kykloi/tools/archives/*
+!src/kykloi/tools/archives/.gitkeep
 
 # --- IDE & Editor State ---
 .vscode/

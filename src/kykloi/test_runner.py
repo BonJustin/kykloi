@@ -18,37 +18,33 @@ import sys
 import time
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SYSTEM_DIR = PROJECT_ROOT / "system"
-CONTENT_DIR = PROJECT_ROOT / "content"
-TEST_CONTENT_DIR = PROJECT_ROOT / "test-content"
-DIST_DIR = PROJECT_ROOT / "dist"
-LOGS_DIR = PROJECT_ROOT / "logs"
-NORM_DB_PATH = SYSTEM_DIR / "normalize" / "vault-index.db"
-BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
-
-for p in (PROJECT_ROOT, SYSTEM_DIR, SYSTEM_DIR / "build"):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
-
-from launch import KykloiVaultHandler, ThreadedServer
-
-from system.backup import (
+from kykloi.backup import (
     create_vault_backup,
     find_previous_backups,
     prune_previous_backups,
 )
-from system.build.build import (
+from kykloi.build.build import (
     ACTIVE_ENGINE_NAME,
     probe_pandoc_version,
     resolve_pandoc_binary,
 )
-from system.normalize.cli import (
+from kykloi.launch import KykloiVaultHandler, ThreadedServer
+from kykloi.normalize.cli import (
     audit_citations,
     run_normalization_pipeline,
 )
-from system.normalize.db import VaultDB
-from system.normalize.scanner import is_junk_path, scan_vault
+from kykloi.normalize.db import VaultDB
+from kykloi.normalize.scanner import is_junk_path, scan_vault
+from kykloi.paths import (
+    LOGS_DIR,
+    PROJECT_ROOT,
+)
+from kykloi.paths import (
+    PACKAGE_DIR as SYSTEM_DIR,
+)
+
+BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
+TEST_CONTENT_DIR = PROJECT_ROOT / "test-content"
 
 TEST_PASSPHRASE = "kykloi-field-test-passphrase-2026"
 
@@ -372,6 +368,9 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
             def step_build():
                 env = os.environ.copy()
                 env["KYKLOI_ENCRYPT_KEY"] = TEST_PASSPHRASE
+                env["PYTHONPATH"] = os.pathsep.join(
+                    [str(PROJECT_ROOT / "src"), os.environ.get("PYTHONPATH", "")]
+                ).strip(os.pathsep)
                 cmd = [
                     sys.executable,
                     str(BUILD_SCRIPT),
@@ -474,6 +473,9 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
             def step_stat_cache():
                 env = os.environ.copy()
                 env["KYKLOI_ENCRYPT_KEY"] = TEST_PASSPHRASE
+                env["PYTHONPATH"] = os.pathsep.join(
+                    [str(PROJECT_ROOT / "src"), os.environ.get("PYTHONPATH", "")]
+                ).strip(os.pathsep)
                 cmd = [
                     sys.executable,
                     str(BUILD_SCRIPT),
@@ -539,8 +541,8 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
             def step_crash_recovery():
                 import json
 
-                from system.normalize.cli import recover_uncommitted_journal
-                from system.normalize.db import VaultDB
+                from kykloi.normalize.cli import recover_uncommitted_journal
+                from kykloi.normalize.db import VaultDB
 
                 test_file = isolated_content / "20261118120000-sample-note-3.md"
                 if not test_file.is_file():

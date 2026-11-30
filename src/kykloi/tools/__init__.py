@@ -8,10 +8,11 @@ import sys
 from pathlib import Path
 
 _SCRIPT_PATH = Path(__file__).resolve().parent / "fetch-tools.py"
-_SPEC = importlib.util.spec_from_file_location("system.tools.fetch_tools", _SCRIPT_PATH)
+_SPEC = importlib.util.spec_from_file_location("kykloi.tools.fetch_tools", _SCRIPT_PATH)
 if _SPEC is None or _SPEC.loader is None:
     raise ImportError(f"Cannot load module spec from {_SCRIPT_PATH}")
 _MODULE = importlib.util.module_from_spec(_SPEC)
+sys.modules["kykloi.tools.fetch_tools"] = _MODULE
 sys.modules["system.tools.fetch_tools"] = _MODULE
 _SPEC.loader.exec_module(_MODULE)
 

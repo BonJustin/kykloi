@@ -79,7 +79,8 @@ fi
 
 if [ "$USE_HOST_PY" -eq 1 ]; then
   echo "[Kykloi] Using host Python runtime: ${HOST_PY_BIN} (${PY_VER})"
-  exec "$HOST_PY_BIN" "$SCRIPT_DIR/system/launch.py" "$@"
+  export PYTHONPATH="${SCRIPT_DIR}/src:${PYTHONPATH}"
+  exec "$HOST_PY_BIN" -m kykloi.launch "$@"
 fi
 
 # ---------------------------------------------------------------------------
@@ -171,7 +172,7 @@ esac
 # 3. HYDRATE RUNTIME TO LOCAL STORAGE (WITH SHA-256 VERIFICATION)
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-MANIFEST_PATH="$SCRIPT_DIR/system/tools/tools-manifest.json"
+MANIFEST_PATH="$SCRIPT_DIR/src/kykloi/tools/tools-manifest.json"
 
 test_exec_mount() {
   candidate_dir="$1"
@@ -289,13 +290,13 @@ if [ ! -f "$LOCAL_PY" ] || [ ! -f "$STAMP_FILE" ]; then
     exit 1
   fi
 
-  ARCHIVE_PY="$SCRIPT_DIR/system/tools/archives/$ARCHIVE_NAME"
+  ARCHIVE_PY="$SCRIPT_DIR/src/kykloi/tools/archives/$ARCHIVE_NAME"
 
   if [ ! -f "$ARCHIVE_PY" ]; then
     if [ -n "$DOWNLOAD_URL" ]; then
       echo "[Kykloi] Pre-packaged archive not found locally: $ARCHIVE_NAME"
       echo "[Kykloi] Downloading portable runtime from release mirror..."
-      mkdir -p "$SCRIPT_DIR/system/tools/archives"
+      mkdir -p "$SCRIPT_DIR/src/kykloi/tools/archives"
       if command -v curl >/dev/null 2>&1; then
         curl -fSL "$DOWNLOAD_URL" -o "$ARCHIVE_PY" || {
           rm -f "$ARCHIVE_PY"
@@ -344,4 +345,5 @@ fi
 # 4. EXECUTE APPLICATION LAUNCHER
 # ---------------------------------------------------------------------------
 echo "[Kykloi] Using fallback Python runtime: $LOCAL_PY"
-exec "$LOCAL_PY" "$SCRIPT_DIR/system/launch.py" "$@"
+export PYTHONPATH="${SCRIPT_DIR}/src:${PYTHONPATH}"
+exec "$LOCAL_PY" -m kykloi.launch "$@"
