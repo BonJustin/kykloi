@@ -852,7 +852,7 @@ def main():
             sys.exit(0 if ok else 1)
 
     if args.purge_cache:
-        from test_runner import purge_ephemeral_runtimes
+        from kykloi.test_runner import purge_ephemeral_runtimes
 
         purged = purge_ephemeral_runtimes()
         for p in purged:
@@ -861,7 +861,7 @@ def main():
         sys.exit(0)
 
     if args.test or args.clean_test:
-        from test_runner import execute_field_test_suite
+        from kykloi.test_runner import execute_field_test_suite
 
         code = execute_field_test_suite(auto_cleanup=args.clean_test)
         sys.exit(code)

@@ -18,9 +18,11 @@ import ctypes.util
 import getpass
 import hashlib
 import html
+import json
 import logging
 import multiprocessing
 import os
+import platform
 import re
 import shutil
 import sqlite3
@@ -42,6 +44,7 @@ from kykloi.normalize.scanner import is_junk_path
 from kykloi.paths import (
     ABOUT_MD_PATH,
     PROJECT_ROOT,
+    TOOLS_DIR,
 )
 from kykloi.paths import (
     BUILD_DIR as APP_DIR,
@@ -57,10 +60,6 @@ from kykloi.paths import (
 )
 from kykloi.paths import (
     NORM_DB_PATH as DEFAULT_NORM_DB,
-)
-from kykloi.tools.resolver import (
-    compute_file_hash,
-    resolve_pandoc_binary,
 )
 
 # ===========================================================================
