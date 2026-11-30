@@ -12,8 +12,12 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
+from kykloi.core.frontmatter import (
+    extract_embedded_reference_ids,
+    extract_frontmatter_metadata,
+)
 from kykloi.logger import get_logger
 from kykloi.normalize.db import DocMetadataRecord, FileRecord, VaultDB
 from kykloi.normalize.engine import ActionType, DiffPlan, compute_diff

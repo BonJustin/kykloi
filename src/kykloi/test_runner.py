@@ -42,6 +42,10 @@ from kykloi.paths import (
 from kykloi.paths import (
     PACKAGE_DIR as SYSTEM_DIR,
 )
+from kykloi.tools.resolver import (
+    probe_pandoc_version,
+    resolve_pandoc_binary,
+)
 
 BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
 TEST_CONTENT_DIR = PROJECT_ROOT / "test-content"
