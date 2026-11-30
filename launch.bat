@@ -58,7 +58,7 @@ goto hydrate_runtime_start
 :host_python_found
 echo [Kykloi] Using host Python runtime: !HOST_EXEC! (!HOST_MAJOR!.!HOST_MINOR!)
 set "PYTHONPATH=%SCRIPT_DIR%src;%PYTHONPATH%"
-!HOST_EXEC! -m kykloi.launch %PASSTHROUGH_ARGS%
+!HOST_EXEC! -m kykloi %PASSTHROUGH_ARGS%
 exit /b !ERRORLEVEL!
 
 :hydrate_runtime_start
@@ -172,7 +172,7 @@ tar -xzf "%ARCHIVE_PY%" -C "%RUNTIME_ROOT%" --strip-components=1
 :execute_runtime
 echo [Kykloi] Using fallback Python runtime: %LOCAL_PY%
 set "PYTHONPATH=%SCRIPT_DIR%src;%PYTHONPATH%"
-"%LOCAL_PY%" -m kykloi.launch %PASSTHROUGH_ARGS%
+"%LOCAL_PY%" -m kykloi %PASSTHROUGH_ARGS%
 exit /b %ERRORLEVEL%
 
 :: ---------------------------------------------------------------------------

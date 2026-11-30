@@ -1,0 +1,362 @@
+/* --- Libertinus Serif --- */
+@font-face {
+    font-family: 'Libertinus Serif';
+    src: url('../fonts/libertinusserif-regular-webfont.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+}
+
+@font-face {
+    font-family: 'Libertinus Serif';
+    src: url('../fonts/libertinusserif-italic-webfont.woff2') format('woff2');
+    font-weight: 400;
+    font-style: italic;
+}
+
+@font-face {
+    font-family: 'Libertinus Serif';
+    src: url('../fonts/libertinusserif-bold-webfont.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+}
+
+@font-face {
+    font-family: 'Libertinus Serif';
+    src: url('../fonts/libertinusserif-bolditalic-webfont.woff2') format('woff2');
+    font-weight: 700;
+    font-style: italic;
+}
+
+/* --- JetBrains Mono --- */
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('../fonts/jetbrainsmono-variablefont_wght-webfont.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+}
+
+:root {
+    --pico-font-family-sans-serif: system-ui, sans-serif;
+    --pico-font-family-serif: "Libertinus Serif", Georgia, serif;
+    --pico-font-family-monospace: "JetBrains Mono", ui-monospace, monospace;
+    --pico-font-family: var(--pico-font-family-serif);
+}
+
+h1 {
+    text-align: center;
+    color: var(--pico-primary);
+}
+
+span.smallcaps {
+    font-variant: small-caps;
+}
+
+main figure {
+    text-align: center;
+    display: block;
+}
+
+figcaption {
+    text-align: center;
+    color: var(--pico-muted-color);
+}
+
+a:not([role="button"]) {
+    --pico-text-decoration: none;
+    --text-decoration: none;
+    text-decoration: none;
+}
+
+main ul,
+main ol {
+    padding-inline-start: 1rem;
+}
+
+li > ul,
+li > ol {
+    margin-top: calc(var(--pico-typography-spacing-vertical) * 0.25);
+    margin-bottom: 0;
+}
+
+li {
+    margin-bottom: calc(var(--pico-typography-spacing-vertical) * 0.25);
+}
+
+main ul li {
+    list-style-type: disc;
+}
+
+main ul ul li {
+    list-style-type: circle;
+}
+
+main ul ul ul li {
+    list-style-type: disc;
+}
+
+main ul ul ul ul li {
+    list-style-type: circle;
+}
+
+dl dd {
+    margin-bottom: calc(var(--pico-typography-spacing-vertical) * 0.5);
+}
+
+li > p {
+    margin-bottom: calc(var(--pico-typography-spacing-vertical) * 0.25);
+}
+li > p:last-child {
+    margin-bottom: 0;
+}
+
+header.site_header {
+    padding-inline: var(--pico-spacing);
+}
+
+main {
+    max-width: 78ch;
+    margin-inline: auto;
+}
+
+main figure img,
+main p > img {
+    display: block;
+    margin: 0 auto;
+    border: var(--pico-border-width) solid var(--pico-primary);
+    border-radius: var(--pico-border-radius);
+    box-sizing: border-box;
+}
+
+.katex-display {
+    margin-top: var(--pico-typography-spacing-vertical);
+    margin-bottom: var(--pico-typography-spacing-vertical);
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-top: 0.5em;
+    padding-bottom: 0.5em;
+}
+
+.brand_text {
+    color: var(--pico-primary);
+    font-size: 2rem;
+    font-weight: bold;
+    display: flex;
+    align-items: baseline;
+}
+
+pre {
+    --pico-code-background-color: rgb(26, 30.5, 40.25);
+    --pico-code-color: #e6edf3;
+    border: 1px solid var(--pico-muted-border-color);
+    font-size:0.7 rem;
+    line-height: 1.45;
+}
+
+footer {
+    color: var(--pico-muted-color);
+}
+
+/* --- Pandoc Citeproc & Bibliography Typography --- */
+.citation {
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    color: var(--pico-primary);
+}
+
+.citation:hover {
+    text-decoration: underline;
+}
+
+#refs.references {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--pico-muted-border-color);
+}
+
+#refs.hanging-indent .csl-entry {
+    margin-left: 2.5em;
+    text-indent: -2.5em;
+    margin-bottom: 0.75rem;
+    line-height: 1.6;
+}
+
+.csl-left-margin {
+    display: inline-block;
+    min-width: 2.5em;
+    font-weight: bold;
+}
+
+.csl-right-inline {
+    display: inline;
+}
+
+/* --- Index Tabs Component (PicoCSS-aligned) --- */
+.tabs-container {
+    margin-top: calc(var(--pico-spacing) * 0.75);
+}
+
+.tab-list {
+    display: flex;
+    gap: calc(var(--pico-spacing) * 0.25);
+    border-bottom: 2px solid var(--pico-muted-border-color);
+    margin-bottom: var(--pico-spacing);
+    padding: 0;
+}
+
+.tab-list button[role="tab"] {
+    --pico-background-color: transparent;
+    --pico-border-color: transparent;
+    --pico-box-shadow: none;
+    --pico-color: var(--pico-muted-color);
+    width: auto;
+    margin-bottom: -2px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: calc(var(--pico-spacing) * 0.4) calc(var(--pico-spacing) * 0.75);
+    color: var(--pico-muted-color);
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: none;
+    transition: color var(--pico-transition), border-color var(--pico-transition);
+}
+
+.tab-list button[role="tab"]:is(:hover, :active, :focus) {
+    --pico-background-color: transparent;
+    --pico-border-color: transparent;
+    --pico-box-shadow: none;
+    background: transparent;
+}
+
+.tab-list button[role="tab"]:hover {
+    color: var(--pico-contrast);
+    --pico-color: var(--pico-contrast);
+}
+
+.tab-list button[role="tab"][aria-selected="true"] {
+    color: var(--pico-primary);
+    --pico-color: var(--pico-primary);
+    border-bottom: 2px solid var(--pico-primary);
+}
+
+.tab-list button[role="tab"][aria-selected="true"]:hover {
+    color: var(--pico-primary);
+    --pico-color: var(--pico-primary);
+}
+
+.tab-list button[role="tab"]:focus-visible {
+    outline: var(--pico-outline-width) solid var(--pico-primary);
+    outline-offset: 2px;
+}
+
+/* Tab Panels */
+[role="tabpanel"][hidden] {
+    display: none;
+}
+
+[role="tabpanel"]:focus {
+    outline: none;
+}
+
+/* --- Search & Recent Results Component --- */
+.search-results-list {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 0.5rem;
+}
+
+.search-results-header {
+    list-style: none;
+    padding: 0.25rem 0 0.5rem 0;
+    margin-bottom: 0.5rem;
+    color: var(--pico-muted-color);
+    font-size: 0.8rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 2px solid var(--pico-muted-border-color);
+}
+
+.search-result-item {
+    list-style: none;
+    border-bottom: 1px solid var(--pico-muted-border-color);
+    padding: 0.6rem 0;
+}
+
+.search-result-link {
+    text-decoration: none;
+    display: block;
+    transition: opacity var(--pico-transition);
+}
+
+.search-result-link:hover .search-result-title {
+    text-decoration: underline;
+}
+
+.search-result-title {
+    color: var(--pico-primary);
+}
+
+.search-result-message {
+    list-style: none;
+    padding: 1.25rem 0;
+    text-align: center;
+    color: var(--pico-muted-color);
+    font-size: 0.9rem;
+}
+
+.search-result-message.error {
+    color: var(--pico-color-red-500);
+}
+
+/* Tag Cloud Styling */
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+    margin: 0;
+}
+
+.tag-list li {
+    margin: 0;
+    list-style: none;
+}
+
+.tag-pill {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.85rem;
+    font-family: var(--pico-font-family-monospace);
+    border: 1px solid var(--pico-muted-border-color);
+    border-radius: 2rem;
+    color: var(--pico-primary);
+    background: var(--pico-card-background-color, transparent);
+    cursor: pointer;
+    transition: background-color var(--pico-transition), border-color var(--pico-transition), color var(--pico-transition);
+}
+
+.tag-pill:hover {
+    background: var(--pico-primary);
+    border-color: var(--pico-primary);
+    color: var(--pico-primary-inverse);
+    text-decoration: none;
+}
+
+/* Intro Card
+.intro-card {
+    padding: var(--pico-spacing);
+    border-left: 3px solid var(--pico-primary);
+    background: var(--pico-card-background-color, transparent);
+    border-radius: var(--pico-border-radius);
+    margin: 0;
+}
+
+.intro-card > :last-child {
+    margin-bottom: 0;
+}
+*/

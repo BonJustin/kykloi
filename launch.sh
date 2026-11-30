@@ -80,7 +80,7 @@ fi
 if [ "$USE_HOST_PY" -eq 1 ]; then
   echo "[Kykloi] Using host Python runtime: ${HOST_PY_BIN} (${PY_VER})"
   export PYTHONPATH="${SCRIPT_DIR}/src:${PYTHONPATH}"
-  exec "$HOST_PY_BIN" -m kykloi.launch "$@"
+  exec "$HOST_PY_BIN" -m kykloi "$@"
 fi
 
 # ---------------------------------------------------------------------------
@@ -346,4 +346,4 @@ fi
 # ---------------------------------------------------------------------------
 echo "[Kykloi] Using fallback Python runtime: $LOCAL_PY"
 export PYTHONPATH="${SCRIPT_DIR}/src:${PYTHONPATH}"
-exec "$LOCAL_PY" -m kykloi.launch "$@"
+exec "$LOCAL_PY" -m kykloi "$@"
