@@ -88,15 +88,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const targetUrl = `${relativeRoot}${cleanUrl}`;
         const title = item.title || item.url;
 
-        const dateHtml = item.date_edtf
-          ? `<time class="search-result-date">(${escapeHtml(item.date_edtf)})</time>`
-          : "";
-
         return `
           <li class="search-result-item">
             <a href="${targetUrl}" class="search-result-link">
               <span class="search-result-title">${escapeHtml(title)}</span>
-              ${dateHtml}
             </a>
           </li>`;
       })
