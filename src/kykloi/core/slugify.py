@@ -41,7 +41,7 @@ def is_valid_stem(stem: str) -> bool:
 def slugify_stem(raw_stem: str, default_fallback: str = "untitled") -> str:
     """
     Transforms an arbitrary filename stem into a canonical, normalized UID:
-      1. Normalizes Unicode to NFC.
+      1. Normalizes Unicode to NFKD (decomposing diacritics).
       2. Converts ASCII/Unicode characters to lowercase.
       3. Replaces spaces, dots, and common punctuation with hyphens.
       4. Strips forbidden filesystem characters.
@@ -52,8 +52,8 @@ def slugify_stem(raw_stem: str, default_fallback: str = "untitled") -> str:
     if not raw_stem or not raw_stem.strip():
         return default_fallback
 
-    # Step 1: Unicode NFC Normalization
-    text = unicodedata.normalize("NFC", raw_stem.strip())
+    # Step 1: Unicode NFKD Normalization (decomposes diacritics into base letters and combining marks)
+    text = unicodedata.normalize("NFKD", raw_stem.strip())
 
     # Step 2: Lowercase conversion
     text = text.lower()
