@@ -1,5 +1,5 @@
 """
-system/normalize/graph.py - Read-Only Link Extraction, Validation & Prescriptive Diagnostics.
+kykloi/normalize/graph.py - Read-Only Link Extraction, Validation & Prescriptive Diagnostics.
 Provides CommonMark link parsing, character-span extraction, and deterministic patch planning.
 """
 

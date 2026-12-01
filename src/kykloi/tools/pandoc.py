@@ -289,7 +289,7 @@ def resolve_pandoc_binary(root_dir: Path) -> str:
     raise FileNotFoundError(
         f"Pandoc executable not found on host and archive missing at {archive_path}.\n"
         f"Remediation: Install Pandoc via your system package manager or run: "
-        f"python3 system/tools/fetch-tools.py --host-only"
+        f"kykloi fetch-host (or python3 -m kykloi.tools.fetch_tools --host-only)"
     )
 
 

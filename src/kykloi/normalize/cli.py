@@ -1,5 +1,5 @@
 """
-system/normalize/cli.py - Filename Normalizer, Ledger Sync, and Vault Diagnostics.
+kykloi/normalize/cli.py - Filename Normalizer, Ledger Sync, and Vault Diagnostics.
 Strict Zero-Mutation Archival Standard: Never alters the text inside user Markdown files.
 """
 

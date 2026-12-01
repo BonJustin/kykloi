@@ -2,7 +2,7 @@
 """
 kykloi.tools.verify_manifest - Archive Checksum Integrity Verifier.
 Part of Project Kykloi.
-Validates tools-manifest.json against physical archives in system/tools/archives/.
+Validates tools-manifest.json against physical archives in src/kykloi/tools/archives/.
 """
 
 import argparse

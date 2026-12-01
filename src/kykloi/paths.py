@@ -42,7 +42,6 @@ BACKUPS_DIR = PROJECT_ROOT / "backups"
 NORM_DB_PATH = PACKAGE_DIR / "normalize" / "vault-index.db"
 CONFIG_PATH = PACKAGE_DIR / "config.json"
 ABOUT_MD_PATH = PACKAGE_DIR / "about.md"
-BUILD_DIR = PACKAGE_DIR / "build"
 TOOLS_DIR = PACKAGE_DIR / "tools"
 
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-system/tools/fetch-tools.py - Backwards-compatibility wrapper for fetch_tools.py.
+kykloi/tools/fetch-tools.py - Backwards-compatibility wrapper for fetch_tools.py.
 Part of Project Kykloi.
 """
 

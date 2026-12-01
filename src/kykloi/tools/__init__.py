@@ -1,5 +1,5 @@
 """
-system/tools - Offline Appliance Toolchain and Verification Subsystem.
+kykloi/tools - Offline Appliance Toolchain and Verification Subsystem.
 Part of Project Kykloi.
 """
 

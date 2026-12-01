@@ -23,33 +23,59 @@ kykloi/
 ├── backups/                    # Default destination for deterministic vault zip archives
 ├── logs/                       # Rotating application telemetry and test reports
 ├── test-content/               # Test fixtures and reference integration content
+├── tests/                      # Modular unit and integration test suites
 ├── launch.sh                   # POSIX launcher wrapper (Linux & macOS)
 ├── launch.bat                  # Windows batch launcher wrapper
 ├── pyproject.toml              # Standard Python packaging metadata
-└── system/                     # Kykloi engine subsystem
-    ├── launch.py               # Main daemon, HTTP server, and interactive CLI/TUI
+└── src/kykloi/                 # Core engine package
+    ├── __main__.py             # Executable module entry point (`python -m kykloi`)
+    ├── launch.py               # Interactive CLI launcher and legacy entry point
     ├── backup.py               # Archival backup generator (hardened ZIP + SHA-256 sidecar)
+    ├── paths.py                # Centralized workspace path resolution
     ├── config.json             # Vault identity configuration (title, brand, tab prefix)
-    ├── logger.py               # Centralized rotating file and console telemetry
+    ├── about.md                # Default vault about/colophon content
     ├── test_runner.py          # Field test harness and environment diagnostic suite
-    ├── build/                  # SSG compilation pipeline
-    │   ├── build.py            # Static compiler script
-    │   ├── html-config.yaml    # Pandoc metadata configuration
-    │   ├── translate-links.lua # AST link translation filter (maps .md -> .html)
-    │   ├── templates/          # Base Pandoc HTML templates
-    │   ├── root/               # Static site root assets (manifest, favicons, root index)
-    │   └── assets/             # CSS (Pico), JS (SQLite WASM), fonts, KaTeX math bundle
+    ├── cli/                    # Unified command-line interface & server
+    │   ├── main.py             # CLI parser, subcommand router, and pre-parse normalizer
+    │   ├── server.py           # Threaded HTTP preview server and range handler
+    │   └── tui.py              # Interactive console control plane (TUI)
+    ├── core/                   # Shared foundational utilities
+    │   ├── citations.py        # Leaf AST citation extraction
+    │   ├── config.py           # Vault configuration loader
+    │   ├── frontmatter.py      # Frontmatter parser and serializer
+    │   ├── logger.py           # Centralized rotating file and console telemetry
+    │   ├── markdown.py         # Code-block masking and link parsing
+    │   └── slugify.py          # Deterministic stem slugification routines
+    ├── crypto/                 # AES-256-GCM encryption & hardware acceleration
+    │   ├── c_abi.py            # OpenSSL / CommonCrypto / CNG C-ABI accelerator
+    │   ├── envelope.py         # Encrypted container serialization
+    │   ├── kat.py              # Known Answer Test cryptographic validation
+    │   ├── pure.py             # Pure-Python AES-GCM fallback
+    │   └── resolver.py         # Hardware acceleration capability probe
     ├── normalize/              # Vault ledger, sanitization, and link healing
-    │   ├── cli.py              # Standalone ledger/audit CLI tool
-    │   ├── db.py               # SQLite ledger interface
+    │   ├── cli.py              # Normalized CLI entry point and audit runner
     │   ├── engine.py           # Diff and rename computation engine
-    │   ├── graph.py            # AST relative link parser and validator
-    │   ├── scanner.py          # Vault filesystem scanner and junk filter
-    │   ├── slugify.py          # Deterministic stem slugification routines
+    │   ├── graph.py            # Link extraction, validation, and healing graph
+    │   ├── citations.py        # Vault-level citation reconciliation
     │   └── vault-index.db      # SQLite ledger index file
+    ├── pipelines/              # Extensible publishing pipeline subsystem
+    │   ├── base.py             # BasePipeline abstract interface & PipelineResult
+    │   └── html_ssg/           # High-performance HTML static site generator
+    │       ├── compiler.py     # Pandoc worker compilation runner
+    │       ├── pipeline.py     # HtmlSSGPipeline implementation
+    │       ├── search.py       # Offline SQLite FTS5 search index builder
+    │       ├── html-config.yaml # Pandoc metadata configuration
+    │       ├── translate-links.lua # AST link translation filter (maps .md -> .html)
+    │       ├── templates/      # Pandoc HTML templates
+    │       ├── root/           # Static site root assets (manifest, favicons)
+    │       └── assets/         # CSS (Pico), JS (SQLite WASM), fonts, KaTeX
+    ├── storage/                # Canonical storage abstractions
+    │   ├── db.py               # VaultDB SQLite ledger interface
+    │   └── scanner.py          # Vault filesystem scanner and SHA-256 digest
     └── tools/                  # Offline runtime management
-        ├── fetch-tools.py      # Portable toolchain fetcher and hash verification
-        ├── verify-manifest.py  # Checksum integrity auditor for downloaded archives
+        ├── fetch_tools.py      # Portable toolchain fetcher and hash verification
+        ├── verify_manifest.py  # Checksum integrity auditor for downloaded archives
+        ├── pandoc.py           # Pandoc binary discovery and execution wrapper
         ├── tools-manifest.json # Cryptographic manifest of portable Python & Pandoc archives
         └── archives/           # Local staging cache for pre-packaged toolchain tarballs
 ```
@@ -106,20 +132,20 @@ kykloi/
 When launched via `launch.sh` or `launch.bat`:
 
 1. **Host Probing**: Probes system `$PATH` and standard system trees (`/opt/homebrew`, `/usr/local`, `%LOCALAPPDATA%`, `py -3`). If a compatible Python is found, it is executed directly.
-2. **Portable Fallback**: If no compatible host runtime exists, the launcher extracts a pre-packaged portable standalone Python archive from `system/tools/archives/` into an executable runtime cache.
+2. **Portable Fallback**: If no compatible host runtime exists, the launcher extracts a pre-packaged portable standalone Python archive from `src/kykloi/tools/archives/` into an executable runtime cache.
 3. **Execution Partition Resolution**: Probes target directories in order to bypass `noexec` mounts:
    * `$KYKLOI_RUNTIME_DIR` (explicit user override)
    * `${XDG_CACHE_HOME:-~/.cache}/kykloi` (POSIX) or `%TEMP%\kykloi_runtime_*` (Windows)
    * `/var/tmp/kykloi`
    * `/tmp/kykloi`
    * *Aborts with diagnostic guidance if all available partitions reject execution.*
-4. **Integrity Verification**: Portable archives are verified against `system/tools/tools-manifest.json` via SHA-256 before extraction.
+4. **Integrity Verification**: Portable archives are verified against `src/kykloi/tools/tools-manifest.json` via SHA-256 before extraction.
 
 ---
 
 ## 5. Interactive Control Plane (CLI / TUI)
 
-Invoking `./launch.sh`, `launch.bat`, or `python3 system/launch.py` without action flags starts an embedded background HTTP server and displays the interactive control plane:
+Invoking `./launch.sh`, `launch.bat`, `kykloi`, or `python3 -m kykloi` without action flags starts an embedded background HTTP server and displays the interactive control plane:
 
 ```text
 ==================== KYKLOI CONTROL PLANE ====================
@@ -154,7 +180,7 @@ Invoking `./launch.sh`, `launch.bat`, or `python3 system/launch.py` without acti
 * `[7] Open Vault in Default Browser`: Triggers OS default browser to open the bound daemon URL (offers compilation if unbuilt).
 * `[8] Cryptographic Acceleration Diagnostics`: Displays active AES-GCM engine, C-ABI bindings, and hardware instruction set acceleration status.
 * `[9] Create Archival Vault Backup (.zip)`: Compresses `content/` into a timestamped zip archive with a companion SHA-256 verification sidecar.
-* `[10] Configure Vault Identity`: Prompts to update `vault_title`, `brand_text`, and browser `title_prefix` in `system/config.json`.
+* `[10] Configure Vault Identity`: Prompts to update `vault_title`, `brand_text`, and browser `title_prefix` in `src/kykloi/config.json`.
 * `[11] Pre-Package Portable Toolchain`: Sub-menu to fetch offline Python and Pandoc archives for multi-platform USB deployment:
   * `[1] Download complete multi-platform toolchain` (All targets: Linux x86_64/arm64 gnu/musl, macOS x86_64/arm64, Windows x86_64/arm64; ~330 MB).
   * `[2] Download host toolchain only` (Current operating system/architecture only; ~50 MB).
@@ -164,9 +190,11 @@ Invoking `./launch.sh`, `launch.bat`, or `python3 system/launch.py` without acti
 
 ## 6. Command-Line Invocation Reference
 
+Kykloi exposes a unified CLI architecture accessible directly via the `kykloi` executable command, `python3 -m kykloi`, or through root shell wrappers (`./launch.sh`, `launch.bat`).
+
 ### 6.1 Root Launchers (`launch.sh` / `launch.bat`)
 
-Shell wrappers performing host probing, fallback hydration, and process delegation.
+Shell wrappers performing host probing, fallback hydration, and process delegation:
 
 ```sh
 # POSIX (Linux / macOS)
@@ -178,130 +206,199 @@ launch.bat [LAUNCHER_FLAGS] [PASSTHROUGH_ARGS...]
 
 * **Launcher Flags**:
   * `--force-fallback`: Bypasses host system Python probing; forces hydration and execution of bundled portable standalone Python runtime.
-* **Passthrough**: Any additional arguments or flags are forwarded directly to `system/launch.py`.
+* **Passthrough**: Any additional arguments, subcommands, or flags are forwarded directly to `kykloi`.
 
 ---
 
-### 6.2 Control Hub Daemon (`system/launch.py`)
+### 6.2 Canonical Unified CLI Commands
 
-Primary operational hub supporting interactive server mode and direct CLI batch invocation.
+The primary CLI entry point uses the standard subcommand pattern: `kykloi <command> [OPTIONS]`.
 
-```sh
-python3 system/launch.py [OPTIONS]
-```
+#### 1. `kykloi build`
 
-#### Networking & Daemon Options
-
-* `--host STR`: Bind interface address for embedded HTTP server (default: `127.0.0.1`).
-* `--port INT`: Starting base TCP port (default: `8000`). Automatically tests up to 15 successive ports if occupied.
-
-#### Build & Compilation Flags
-
-* `--build`: Compiles the static site and exits immediately without launching the interactive menu.
-* `--clean`: Purges `dist/` and rebuilds the static site from scratch (must be paired with `--build`).
-* `--password STR`: Passphrase used for AES-256-GCM encryption of `/secure/` documents (defaults to environment variable `KYKLOI_ENCRYPT_KEY`).
-
-#### Vault Maintenance & Health Flags
-
-* `--audit`: Runs non-destructive vault health analysis (broken relative links, un-normalized filenames, security boundaries) and exits with code `0` (clean) or `1` (issues detected).
-* `--normalize`: Interactively stages and applies filename normalizations on disk.
-* `--auto-normalize`: Applies all staged filename normalizations automatically without confirmation prompts.
-* `--new`: Launches interactive note scaffolding wizard and exits.
-
-#### Vault Branding & Configuration Flags
-
-* `--set-title STR`: Updates `vault_title` in `system/config.json`.
-* `--set-brand STR`: Updates `brand_text` (monogram/header label) in `system/config.json`.
-* `--set-title-prefix STR`: Updates `title_prefix` for browser document tabs in `system/config.json`.
-*(Exits immediately after writing unless `--build` is specified).*
-
-#### Backup & Archival Flags
-
-* `--backup`: Triggers an automated zip backup of `content/` with SHA-256 checksum sidecar.
-* `--backup-dest DIR`: Target destination directory for backup archive (default: `backups/`).
-* `--backup-name STR`: Explicit filename for archive (default: `kykloi-backup-content-YYYYMMDDTHHMMSSZ.zip`).
-* `--prune-old`: Purges older backup archives and sidecars in target destination after creating new backup.
-
-#### Toolchain & Maintenance Flags
-
-* `--fetch-host`: Downloads offline Python and Pandoc archives for current host architecture to `system/tools/archives/` and exits.
-* `--fetch-all`: Downloads complete multi-platform offline toolchain archives and exits.
-* `--fetch-force`: Forces re-download of toolchain archives even if local archive hashes match.
-* `--purge-cache`: Purges temporary extracted runtimes and sandbox caches from system temp/cache directories.
-
-#### Telemetry, Testing & Diagnostic Flags
-
-* `--crypto-info`: Prints active cryptographic acceleration backend diagnostics and exits.
-* `--test`: Runs end-to-end automated field integration test suite in an isolated sandbox.
-* `--clean-test`: Runs field integration test suite and automatically cleans up ephemeral test sandboxes.
-* `--verbose`: Enables granular `DEBUG` telemetry output in console.
-* `--log-file PATH`: Sets path for persistent diagnostic log file on disk.
-
----
-
-### 6.3 Standalone Compiler Engine (`system/build/build.py`)
-
-Static site compiler invoked by the control plane or directly in scripted/CI pipelines.
+Compiles static site distributions through publication pipelines (e.g. `html`).
 
 ```sh
-python3 system/build/build.py [OPTIONS]
+kykloi build [OPTIONS]
 ```
 
-* `--clean`: Purges destination directory and build manifest before compiling.
-* `--dry-run`: Executes build pipeline in simulation mode without writing files.
-* `--verbose`: Emits detailed step-by-step diagnostic telemetry.
-* `--workers INT`: Worker thread pool size for parallel compilation (default: system CPU count or `4`).
-* `--password STR`: Passphrase for encrypting `/secure/` content (defaults to `$KYKLOI_ENCRYPT_KEY`).
+* `--pipeline STR`: Target publishing pipeline slug or `all` (default: `html`).
+* `--clean`: Purges output directory and build manifests before recompiling from scratch.
+* `--dry-run`: Simulates compilation without writing files or updating the ledger.
+* `--password STR`: Passphrase for AES-256-GCM encrypted notes in `/secure/` (defaults to `$KYKLOI_ENCRYPT_KEY`).
 * `--src PATH`: Overrides source content directory path (default: `content/`).
 * `--dst PATH`: Overrides distribution output directory path (default: `dist/`).
-* `--db-path PATH`: Overrides SQLite ledger path (default: `system/normalize/vault-index.db`).
-* `--config-path PATH`: Overrides JSON site identity configuration path (default: `system/config.json`).
-* `--log-file PATH`: Destination path for persistent compilation logs.
+* `--db-path PATH`: Overrides SQLite ledger path (default: `src/kykloi/normalize/vault-index.db`).
+* `--config-path PATH`: Overrides JSON site identity configuration path (default: `src/kykloi/config.json`).
+* `--workers INT`: Worker thread pool size for parallel compilation (default: system CPU count).
+* `--verbose`: Enables granular debug telemetry.
+* `--log-file PATH`: Destination path for persistent diagnostic logs.
+
+#### 2. `kykloi serve`
+
+Runs the local HTTP preview server daemon with RFC 7233 byte-range support in the foreground.
+
+```sh
+kykloi serve [OPTIONS]
+```
+
+* `--host STR`: Bind interface address (default: `127.0.0.1`).
+* `--port INT`: Starting base TCP port (default: `8000`). Automatically increments if occupied.
+* `--dist PATH` / `--dst PATH`: Distribution output directory to serve (default: `dist/`).
+* `--verbose`: Enables granular debug telemetry.
+* `--log-file PATH`: Destination path for persistent diagnostic logs.
+
+#### 3. `kykloi audit`
+
+Performs non-destructive health analysis of filenames, directory structure, dead relative links, unanchored citations, and security boundaries.
+
+```sh
+kykloi audit [OPTIONS]
+```
+
+* `--src PATH`: Source content vault directory (default: `content/`).
+* `--db-path PATH`: Target SQLite ledger path (default: `src/kykloi/normalize/vault-index.db`).
+* Returns exit code `0` on clean vault, `1` when diagnostics or boundary issues are detected.
+
+#### 4. `kykloi normalize`
+
+Calculates and applies deterministic filename stem normalizations (`YYYYMMDDHHMMSS-slug`) and updates link graphs.
+
+```sh
+kykloi normalize [OPTIONS]
+```
+
+* `--auto` / `--auto-apply`: Automatically applies calculated disk renames without interactive confirmation prompts.
+* `--src PATH`: Source content vault directory (default: `content/`).
+* `--db-path PATH`: Target SQLite ledger path (default: `src/kykloi/normalize/vault-index.db`).
+
+#### 5. `kykloi test`
+
+Executes test suites across unit, integration, and field operational diagnostics.
+
+```sh
+kykloi test [TARGET] [OPTIONS]
+```
+
+* `TARGET`: Optional test scope positional argument: `unit` (default), `integration`, `all`, or `field`.
+* `--unit`: Runs modular in-memory unit tests.
+* `--integration`: Runs subsystem integration tests.
+* `--field`: Runs end-to-end operational field test diagnostics suite in an isolated sandbox.
+* `--all`: Runs all modular test suites (unit + integration).
+* `--clean`: Automatically cleans ephemeral test sandboxes after field testing.
+* `-k PATTERN` / `--pattern PATTERN`: Test file pattern to match (default: `test*.py`).
+* `-q` / `--quiet`: Minimal test output.
+* `-v` / `--verbose`: Verbose test output.
+
+#### 6. `kykloi backup`
+
+Creates a deterministic, hardened ZIP archive of `content/` with a companion SHA-256 checksum sidecar.
+
+```sh
+kykloi backup [OPTIONS]
+```
+
+* `--dest DIR` / `--backup-dest DIR`: Target destination directory for backup archive (default: `backups/`).
+* `--name STR` / `--backup-name STR`: Explicit filename for archive (default: `kykloi-backup-content-YYYYMMDDTHHMMSSZ.zip`).
+* `--prune-old`: Purges older backup archives and sidecars in target destination after creating new backup.
+* `--src PATH`: Overrides source content directory (default: `content/`).
+
+#### 7. `kykloi purge`
+
+Cleans extracted portable runtime caches and ephemeral sandbox artifacts from system cache/temp directories.
+
+```sh
+kykloi purge
+```
+
+#### 8. `kykloi info`
+
+Displays active cryptographic acceleration engine (OpenSSL, CommonCrypto, CNG, or Pure-Python) and environment diagnostics.
+
+```sh
+kykloi info
+```
+
+#### 9. `kykloi config`
+
+Inspects or updates vault identity metadata in `config.json`.
+
+```sh
+kykloi config [OPTIONS]
+```
+
+* `--title STR`: Updates `vault_title` in configuration.
+* `--brand STR`: Updates `brand_text` (monogram/header label) in configuration.
+* `--prefix STR`: Updates `title_prefix` for browser document tabs in configuration.
+* `--config-path PATH`: Overrides JSON configuration path.
+
+#### 10. `kykloi new`
+
+Interactive wizard to scaffold a new archival note with slugified stem, valid EDTF date, and standard frontmatter.
+
+```sh
+kykloi new [OPTIONS]
+```
+
+* `--src PATH`: Source content vault directory (default: `content/`).
 
 ---
 
-### 6.4 Vault Normalizer & Ledger CLI (`system/normalize/cli.py`)
+### 6.3 Backwards-Compatible Legacy Flags
 
-Low-level ledger indexing, link healing, and filename sanitization utility.
+For seamless backward compatibility with existing scripts and workflows, top-level flags are automatically normalized into canonical subcommands prior to parsing:
 
-```sh
-python3 system/normalize/cli.py [OPTIONS]
-```
-
-* `--audit`: Read-only health analysis; inspects file stems, relative links, and vault root boundaries. Default behavior when invoked without flags.
-* `--normalize`: Interactively prompts before applying calculated filename renames to disk.
-* `--auto-apply`: Automatically applies calculated disk renames without confirmation prompts.
-* `--new`: Scaffolds a new note with valid slug, EDTF date, and frontmatter.
-* `--vault-dir PATH`: Target content vault directory (default: `content/`).
-* `--db-path PATH`: Target SQLite ledger file (default: `system/normalize/vault-index.db`).
-
----
-
-### 6.5 Offline Toolchain Downloader (`system/tools/fetch-tools.py`)
-
-Retrieves portable toolchain archives based on `system/tools/tools-manifest.json`.
-
-```sh
-python3 system/tools/fetch-tools.py [OPTIONS]
-```
-
-* *(no flags)*: Downloads complete multi-platform toolchain archives (Linux, macOS, Windows; x86_64 and ARM64).
-* `--host-only`: Downloads only the archives required for the current host OS and architecture.
-* `--force`: Forces re-download of archives even if local checksums match the manifest.
+| Legacy Flag | Canonical Subcommand Equivalent | Description |
+| :--- | :--- | :--- |
+| `kykloi --build` | `kykloi build` | Compile static distribution |
+| `kykloi --audit` | `kykloi audit` | Run vault health analysis |
+| `kykloi --normalize` | `kykloi normalize` | Interactively normalize filenames |
+| `kykloi --auto-normalize` | `kykloi normalize --auto` | Automatically apply filename renames |
+| `kykloi --test` | `kykloi test --field` | Execute field test diagnostics suite |
+| `kykloi --clean-test` | `kykloi test --field --clean` | Execute field tests and clean sandbox |
+| `kykloi --unit-test` | `kykloi test --unit` | Execute modular unit tests |
+| `kykloi --test-all` | `kykloi test --all` | Execute all test suites |
+| `kykloi --backup` | `kykloi backup` | Create archival vault backup |
+| `kykloi --purge-cache` | `kykloi purge` | Purge temporary runtime caches |
+| `kykloi --crypto-info` | `kykloi info` | Display cryptographic engine status |
+| `kykloi --new` | `kykloi new` | Scaffold a new note |
+| `kykloi --set-title STR` | `kykloi config --title STR` | Update vault title |
+| `kykloi --set-brand STR` | `kykloi config --brand STR` | Update vault brand |
+| `kykloi --set-title-prefix STR` | `kykloi config --prefix STR` | Update tab title prefix |
 
 ---
 
-### 6.6 Toolchain Manifest Integrity Verifier (`system/tools/verify-manifest.py`)
+### 6.4 Offline Toolchain Utilities
 
-Audits staged offline toolchain archives against SHA-256 checksums in `tools-manifest.json`.
+Toolchain management tools are accessible via top-level flags or direct module execution:
 
 ```sh
-python3 system/tools/verify-manifest.py [OPTIONS]
+# Fetch toolchain archives for current host OS/architecture:
+kykloi --fetch-host
+# or:
+python3 -m kykloi.tools.fetch_tools --host-only
+
+# Fetch full multi-platform offline toolchain archives:
+kykloi --fetch-all
+# or:
+python3 -m kykloi.tools.fetch_tools
+
+# Force re-download even if checksums match:
+kykloi --fetch-force
+
+# Verify checksums of physical archives against manifest:
+python3 -m kykloi.tools.verify_manifest [--manifest PATH] [--archives PATH] [--update]
 ```
 
-* `--manifest PATH`: Path to manifest file (default: `system/tools/tools-manifest.json`).
-* `--archives PATH`: Path to archives directory (default: `system/tools/archives`).
-* `--update`: Recomputes SHA-256 hashes of physical archives on disk and updates `tools-manifest.json`.
+---
+
+### 6.5 Delegation Shims
+
+For compatibility with legacy references, minimal delegation shims remain available:
+
+* `src/kykloi/launch.py` -> delegates directly to `kykloi.cli.main.main()`
+* `src/kykloi/build/build.py` -> delegates directly to `kykloi.pipelines.html_ssg.pipeline.HtmlSSGPipeline`
+* `src/kykloi/normalize/cli.py` -> translates legacy flags and delegates to `kykloi.cli.main.main()`
 
 ---
 
@@ -316,8 +413,8 @@ python3 system/tools/verify-manifest.py [OPTIONS]
 | `KYKLOI_CRYPTO_ENGINE` | `pure` | If set to `pure`, forces pure-Python AES-GCM engine, bypassing hardware C-ABI libraries. | Auto-selected |
 | `KYKLOI_CONTENT_DIR` | Path | Overrides source directory for notes and media. | `<repo>/content` |
 | `KYKLOI_DIST_DIR` | Path | Overrides output directory for static site compilation. | `<repo>/dist` |
-| `KYKLOI_DB_PATH` | Path | Overrides path to SQLite ledger database. | `<repo>/system/normalize/vault-index.db` |
-| `KYKLOI_CONFIG_PATH` | Path | Overrides path to vault identity configuration file. | `<repo>/system/config.json` |
+| `KYKLOI_DB_PATH` | Path | Overrides path to SQLite ledger database. | `<repo>/src/kykloi/normalize/vault-index.db` |
+| `KYKLOI_CONFIG_PATH` | Path | Overrides path to vault identity configuration file. | `<repo>/src/kykloi/config.json` |
 | `KYKLOI_LOG_MAX_BYTES` | Integer | Maximum byte threshold before rotating log files. | `5242880` (5 MB) |
 | `REQ_MAJ` | Integer | Minimum required Python major version evaluated by launcher scripts. | `3` |
 | `REQ_MIN` | Integer | Minimum required Python minor version evaluated by launcher scripts. | `10` |
@@ -370,10 +467,20 @@ Kykloi includes an end-to-end field testing suite exercising all components in a
 
 ```sh
 # Run field test suite:
-python3 system/launch.py --test
+kykloi test --field
+# or legacy flag:
+kykloi --test
 
 # Run field test suite and clean ephemeral artifacts:
-python3 system/launch.py --clean-test
+kykloi test --field --clean
+# or legacy flag:
+kykloi --clean-test
+
+# Run modular unit tests:
+kykloi test --unit
+
+# Run all test suites:
+kykloi test --all
 ```
 
 ### Test Pipeline Execution Steps

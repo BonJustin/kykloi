@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-system/tools/verify-manifest.py - Backwards-compatibility wrapper for verify_manifest.py.
+kykloi/tools/verify-manifest.py - Backwards-compatibility wrapper for verify_manifest.py.
 Part of Project Kykloi.
 """
 

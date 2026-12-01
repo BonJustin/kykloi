@@ -467,7 +467,7 @@ def interactive_menu(
         elif choice == "11":
             print("\n================ OFFLINE TOOLCHAIN DOWNLOAD ================")
             print(
-                "  Stages offline Python and Pandoc binaries in system/tools/archives/"
+                "  Stages offline Python and Pandoc binaries in src/kykloi/tools/archives/"
             )
             print(
                 "  to enable carrying Kykloi across different systems on external storage."

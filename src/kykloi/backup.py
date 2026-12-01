@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-system/backup.py - Archival Backup Subsystem for Project Kykloi.
+kykloi/backup.py - Archival Backup Subsystem for Project Kykloi.
 Creates deterministic, hardened, and portable ZIP archives of vault content
 with junk filtering and cryptographic SHA-256 sidecars using Python's native zipfile engine.
 """

@@ -1,5 +1,5 @@
 """
-system/normalize/engine.py - Identity Decision Matrix & Reconciliation Engine.
+kykloi/normalize/engine.py - Identity Decision Matrix & Reconciliation Engine.
 Correlates physical disk state against the SQLite ledger (P, S, H) to plan mutations.
 """
 

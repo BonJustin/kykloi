@@ -71,7 +71,7 @@ set "TARGET=windows-x86_64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "TARGET=windows-arm64"
 if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "TARGET=windows-arm64"
 
-set "MANIFEST_PATH=%SCRIPT_DIR%system\tools\tools-manifest.json"
+set "MANIFEST_PATH=%SCRIPT_DIR%src\kykloi\tools\tools-manifest.json"
 
 if not "%KYKLOI_RUNTIME_DIR%"=="" (
     set "RUNTIME_ROOT=%KYKLOI_RUNTIME_DIR%\runtime_%TARGET%"

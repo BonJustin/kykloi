@@ -1,5 +1,5 @@
 """
-system/normalize - Content Normalization and Read-Only Diagnostic Engine.
+kykloi/normalize - Content Normalization and Read-Only Diagnostic Engine.
 Part of Project Kykloi.
 """
 

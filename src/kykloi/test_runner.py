@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-system/test_runner.py - Rapid Cross-Platform Field Testing & Diagnostics Suite.
+kykloi/test_runner.py - Rapid Cross-Platform Field Testing & Diagnostics Suite.
 Part of Project Kykloi.
 Executes end-to-end lifecycle verification, captures environment telemetry,
 and writes comprehensive reports to logs/.
@@ -8,7 +8,6 @@ and writes comprehensive reports to logs/.
 
 import datetime
 import http.client
-import os
 import platform
 import shutil
 import socket
@@ -35,14 +34,10 @@ from kykloi.paths import (
     PROJECT_ROOT,
     purge_ephemeral_runtimes,
 )
-from kykloi.paths import (
-    PACKAGE_DIR as SYSTEM_DIR,
-)
 from kykloi.storage.db import VaultDB
 from kykloi.storage.scanner import is_junk_path, scan_vault
 from kykloi.tools.pandoc import probe_pandoc_version, resolve_pandoc_binary
 
-BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
 TEST_CONTENT_DIR = PROJECT_ROOT / "test-content"
 
 TEST_PASSPHRASE = "kykloi-field-test-passphrase-2026"
@@ -331,26 +326,24 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
 
             # Step 5: Full Compilation
             def step_build():
-                env = os.environ.copy()
-                env["KYKLOI_ENCRYPT_KEY"] = TEST_PASSPHRASE
-                env["PYTHONPATH"] = os.pathsep.join(
-                    [str(PROJECT_ROOT / "src"), os.environ.get("PYTHONPATH", "")]
-                ).strip(os.pathsep)
-                cmd = [
-                    sys.executable,
-                    str(BUILD_SCRIPT),
-                    "--src",
-                    str(isolated_content),
-                    "--dst",
-                    str(isolated_dist),
-                    "--db-path",
-                    str(isolated_db),
-                ]
-                res = subprocess.run(
-                    cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True
-                )
-                if res.returncode != 0:
-                    raise RuntimeError(f"Build failed:\n{res.stderr}\n{res.stdout}")
+                from kykloi.core.config import load_vault_config
+                from kykloi.pipelines.html_ssg.pipeline import HtmlSSGPipeline
+                from kykloi.storage.db import VaultDB
+
+                pipeline = HtmlSSGPipeline()
+                config = load_vault_config()
+                with VaultDB(isolated_db) as db:
+                    db.init_schema()
+                    res = pipeline.build(
+                        content_dir=isolated_content,
+                        dist_dir=isolated_dist,
+                        db=db,
+                        config=config,
+                        passphrase=TEST_PASSPHRASE,
+                        clean=False,
+                    )
+                if not res.success:
+                    raise RuntimeError(f"Build failed: {res.error}")
 
                 # Verify build artifacts
                 if not (isolated_dist / "index.html").is_file():
@@ -436,29 +429,26 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
 
             # Step 6: Stat-Cache Incremental Compilation Verification
             def step_stat_cache():
-                env = os.environ.copy()
-                env["KYKLOI_ENCRYPT_KEY"] = TEST_PASSPHRASE
-                env["PYTHONPATH"] = os.pathsep.join(
-                    [str(PROJECT_ROOT / "src"), os.environ.get("PYTHONPATH", "")]
-                ).strip(os.pathsep)
-                cmd = [
-                    sys.executable,
-                    str(BUILD_SCRIPT),
-                    "--src",
-                    str(isolated_content),
-                    "--dst",
-                    str(isolated_dist),
-                    "--db-path",
-                    str(isolated_db),
-                ]
-                res = subprocess.run(
-                    cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True
-                )
-                if res.returncode != 0:
-                    raise RuntimeError(f"Incremental build failed:\n{res.stderr}")
-                if "Document compilation cache hit. All" not in res.stdout:
+                from kykloi.core.config import load_vault_config
+                from kykloi.pipelines.html_ssg.pipeline import HtmlSSGPipeline
+                from kykloi.storage.db import VaultDB
+
+                pipeline = HtmlSSGPipeline()
+                config = load_vault_config()
+                with VaultDB(isolated_db) as db:
+                    res = pipeline.build(
+                        content_dir=isolated_content,
+                        dist_dir=isolated_dist,
+                        db=db,
+                        config=config,
+                        passphrase=TEST_PASSPHRASE,
+                        clean=False,
+                    )
+                if not res.success:
+                    raise RuntimeError(f"Incremental build failed: {res.error}")
+                if res.artifacts_built != 0:
                     raise AssertionError(
-                        "Stat-cache failed to register complete cache hit on unchanged vault."
+                        f"Stat-cache failed: Expected 0 rebuilt artifacts on unchanged vault, got {res.artifacts_built}."
                     )
 
             ok, dur, err = run_pipeline_step(

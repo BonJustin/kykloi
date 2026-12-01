@@ -53,7 +53,7 @@ from kykloi.storage.db import VaultDB
 def ensure_host_pandoc_staged() -> bool:
     """
     Ensures the Pandoc archive for the host system is present in
-    system/tools/archives/. If missing, downloads it automatically.
+    src/kykloi/tools/archives/. If missing, downloads it automatically.
     Gracefully warns if offline or unreachable without halting execution.
     """
     logger = get_logger("launcher")
@@ -487,7 +487,7 @@ def create_parser() -> argparse.ArgumentParser:
         dest="title",
         type=str,
         default=None,
-        help="Update vault title in system/config.json.",
+        help="Update vault title in config.json.",
     )
     p_config.add_argument(
         "--brand",
@@ -495,7 +495,7 @@ def create_parser() -> argparse.ArgumentParser:
         dest="brand",
         type=str,
         default=None,
-        help="Update vault brand / monogram in system/config.json.",
+        help="Update vault brand / monogram in config.json.",
     )
     p_config.add_argument(
         "--prefix",
@@ -504,7 +504,7 @@ def create_parser() -> argparse.ArgumentParser:
         dest="prefix",
         type=str,
         default=None,
-        help="Update browser note title prefix in system/config.json.",
+        help="Update browser note title prefix in config.json.",
     )
     p_config.add_argument(
         "--config-path",

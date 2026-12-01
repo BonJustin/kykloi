@@ -446,7 +446,7 @@ class HtmlSSGPipeline(BasePipeline):
         else:
             tags_html = '                                    <li class="empty-tags-hint" style="list-style: none; color: var(--pico-muted-color); font-size: 0.9rem;">No tags found.</li>'
 
-        # Compile About Tab Content (system/about.md) via Pandoc
+        # Compile About Tab Content (about.md) via Pandoc
         about_md_path = ABOUT_MD_PATH
         if about_md_path.is_file():
             about_cmd = [
@@ -463,7 +463,7 @@ class HtmlSSGPipeline(BasePipeline):
                 about_html = res.stdout.strip()
             else:
                 log.warning(
-                    "Failed to compile system/about.md with Pandoc (%s); using fallback.",
+                    "Failed to compile about.md with Pandoc (%s); using fallback.",
                     res.stderr.strip(),
                 )
                 about_html = (
