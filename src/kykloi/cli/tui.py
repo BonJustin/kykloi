@@ -28,8 +28,6 @@ from kykloi.normalize.cli import (
     run_normalization_pipeline,
     scaffold_new_document,
 )
-from kykloi.normalize.db import VaultDB
-from kykloi.normalize.scanner import is_junk_path
 from kykloi.paths import (
     CONTENT_DIR,
     DIST_DIR,
@@ -39,6 +37,8 @@ from kykloi.paths import (
     PROJECT_ROOT as ROOT_DIR,
 )
 from kykloi.pipelines import get_pipeline, list_pipelines
+from kykloi.storage.db import VaultDB
+from kykloi.storage.scanner import is_junk_path
 
 
 def vault_has_secure_content(content_dir: Path = CONTENT_DIR) -> bool:

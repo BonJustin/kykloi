@@ -10,9 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from kykloi.core.markdown import mask_code_and_delimiters, mask_inline_code_spans
-
-from .db import LinkRecord
-from .slugify import slugify_stem
+from kykloi.core.slugify import slugify_stem
+from kykloi.storage.db import LinkRecord
 
 __all__ = [
     "BrokenLinkDiagnostic",

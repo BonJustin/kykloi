@@ -34,8 +34,6 @@ from kykloi.normalize.cli import (
     audit_citations,
     run_normalization_pipeline,
 )
-from kykloi.normalize.db import VaultDB
-from kykloi.normalize.scanner import is_junk_path, scan_vault
 from kykloi.paths import (
     LOGS_DIR,
     PROJECT_ROOT,
@@ -43,6 +41,8 @@ from kykloi.paths import (
 from kykloi.paths import (
     PACKAGE_DIR as SYSTEM_DIR,
 )
+from kykloi.storage.db import VaultDB
+from kykloi.storage.scanner import is_junk_path, scan_vault
 
 BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
 TEST_CONTENT_DIR = PROJECT_ROOT / "test-content"
@@ -543,7 +543,7 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
                 import json
 
                 from kykloi.normalize.cli import recover_uncommitted_journal
-                from kykloi.normalize.db import VaultDB
+                from kykloi.storage.db import VaultDB
 
                 test_file = isolated_content / "20261118120000-sample-note-3.md"
                 if not test_file.is_file():

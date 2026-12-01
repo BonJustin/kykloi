@@ -9,9 +9,9 @@ from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Dict, List, Optional, Set, Tuple
 
-from .db import FileRecord, VaultDB
-from .scanner import ScannedFile, VaultScanResult
-from .slugify import is_valid_stem, sanitize_path_segments, slugify_stem
+from kykloi.core.slugify import is_valid_stem, sanitize_path_segments, slugify_stem
+from kykloi.storage.db import FileRecord, VaultDB
+from kykloi.storage.scanner import ScannedFile, VaultScanResult
 
 
 class ActionType(Enum):
@@ -413,7 +413,7 @@ def compute_diff(scan_result: VaultScanResult, db: VaultDB) -> DiffPlan:
 
         if inbound_links:
             plan.broken_references[db_rec.stem] = [
-                l.source_canonical for l in inbound_links
+                link.source_canonical for link in inbound_links
             ]
 
         plan.actions.append(

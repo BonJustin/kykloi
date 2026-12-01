@@ -16,9 +16,9 @@ import zipfile
 from pathlib import Path
 
 from kykloi.logger import get_logger
-from kykloi.normalize.scanner import is_junk_path
 from kykloi.paths import BACKUPS_DIR as DEFAULT_BACKUP_DIR
 from kykloi.paths import CONTENT_DIR
+from kykloi.storage.scanner import is_junk_path
 
 
 def create_vault_backup(

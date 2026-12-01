@@ -37,7 +37,6 @@ from kykloi.normalize.cli import (
     run_normalization_pipeline,
     scaffold_new_document,
 )
-from kykloi.normalize.db import VaultDB
 from kykloi.paths import (
     CONTENT_DIR,
     DIST_DIR,
@@ -48,6 +47,7 @@ from kykloi.paths import (
     PROJECT_ROOT as ROOT_DIR,
 )
 from kykloi.pipelines import list_pipelines
+from kykloi.storage.db import VaultDB
 
 
 def ensure_host_pandoc_staged() -> bool:

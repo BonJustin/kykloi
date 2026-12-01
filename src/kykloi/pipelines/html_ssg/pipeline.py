@@ -33,7 +33,6 @@ from kykloi.normalize.cli import (
     recover_uncommitted_journal,
     sync_db_with_disk,
 )
-from kykloi.normalize.scanner import is_junk_path
 from kykloi.paths import (
     ABOUT_MD_PATH,
     PROJECT_ROOT,
@@ -52,6 +51,7 @@ from kykloi.paths import (
 )
 from kykloi.pipelines.base import BasePipeline, PipelineResult
 from kykloi.storage.db import BuildArtifactRecord, VaultDB
+from kykloi.storage.scanner import is_junk_path
 from kykloi.tools.pandoc import (
     compute_file_hash,
     resolve_pandoc_binary,

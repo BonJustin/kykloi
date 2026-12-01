@@ -17,9 +17,9 @@ from kykloi.core.citations import CitationDiagnostic
 from kykloi.core.frontmatter import (
     extract_frontmatter_metadata,
 )
+from kykloi.core.slugify import slugify_stem
 from kykloi.logger import get_logger
 from kykloi.normalize.citations import audit_citations
-from kykloi.normalize.db import DocMetadataRecord, FileRecord, VaultDB
 from kykloi.normalize.engine import ActionType, DiffPlan, compute_diff
 from kykloi.normalize.graph import (
     BrokenLinkDiagnostic,
@@ -29,13 +29,13 @@ from kykloi.normalize.graph import (
     plan_link_healing,
     to_link_records,
 )
-from kykloi.normalize.scanner import (
+from kykloi.paths import CONTENT_DIR, LOGS_DIR, NORM_DB_PATH
+from kykloi.storage.db import DocMetadataRecord, FileRecord, VaultDB
+from kykloi.storage.scanner import (
     MARKDOWN_EXTENSIONS,
     VaultScanResult,
     scan_vault,
 )
-from kykloi.normalize.slugify import slugify_stem
-from kykloi.paths import CONTENT_DIR, LOGS_DIR, NORM_DB_PATH
 
 # Terminal ANSI Color Constants
 RESET = "\033[0m"
