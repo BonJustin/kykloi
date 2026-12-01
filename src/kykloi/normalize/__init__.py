@@ -3,6 +3,25 @@ system/normalize - Content Normalization and Read-Only Diagnostic Engine.
 Part of Project Kykloi.
 """
 
+from kykloi.core.slugify import (
+    is_valid_stem,
+    sanitize_path_segments,
+    slugify_stem,
+)
+from kykloi.storage.db import (
+    BuildArtifactRecord,
+    DocMetadataRecord,
+    FileRecord,
+    LinkRecord,
+    VaultDB,
+)
+from kykloi.storage.scanner import (
+    ScannedFile,
+    VaultScanResult,
+    is_junk_path,
+    scan_vault,
+)
+
 from .citations import audit_citations
 from .cli import (
     CitationDiagnostic,
@@ -15,13 +34,6 @@ from .cli import (
     run_normalization_pipeline,
     scaffold_new_document,
     sync_db_with_disk,
-)
-from .db import (
-    BuildArtifactRecord,
-    DocMetadataRecord,
-    FileRecord,
-    LinkRecord,
-    VaultDB,
 )
 from .engine import (
     ActionType,
@@ -41,12 +53,6 @@ from .graph import (
     parse_markdown_links,
     split_target_url,
     to_link_records,
-)
-from .scanner import ScannedFile, VaultScanResult, is_junk_path, scan_vault
-from .slugify import (
-    is_valid_stem,
-    sanitize_path_segments,
-    slugify_stem,
 )
 
 __all__ = [

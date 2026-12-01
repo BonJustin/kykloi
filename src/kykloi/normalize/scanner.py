@@ -1,5 +1,8 @@
 """
-system/normalize/scanner.py - Backwards compatibility shim for kykloi.storage.scanner.
+kykloi.normalize.scanner - Deprecated compatibility shim.
+
+@deprecated: Import from `kykloi.storage.scanner` directly. This module is retained
+for backwards compatibility with external scripts and will be removed in a future version.
 """
 
 from kykloi.storage.scanner import (

@@ -1,5 +1,8 @@
 """
-system/normalize/db.py - Backwards compatibility shim for kykloi.storage.db.
+kykloi.normalize.db - Deprecated compatibility shim.
+
+@deprecated: Import from `kykloi.storage.db` directly. This module is retained
+for backwards compatibility with external scripts and will be removed in a future version.
 """
 
 from kykloi.storage.db import (

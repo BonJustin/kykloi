@@ -1,5 +1,8 @@
 """
-system/normalize/slugify.py - Backwards compatibility shim for kykloi.core.slugify.
+kykloi.normalize.slugify - Deprecated compatibility shim.
+
+@deprecated: Import from `kykloi.core.slugify` directly. This module is retained
+for backwards compatibility with external scripts and will be removed in a future version.
 """
 
 from kykloi.core.slugify import (
