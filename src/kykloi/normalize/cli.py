@@ -13,14 +13,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from kykloi.core.citations import (
-    CitationDiagnostic,
-    audit_citations,
-)
+from kykloi.core.citations import CitationDiagnostic
 from kykloi.core.frontmatter import (
     extract_frontmatter_metadata,
 )
 from kykloi.logger import get_logger
+from kykloi.normalize.citations import audit_citations
 from kykloi.normalize.db import DocMetadataRecord, FileRecord, VaultDB
 from kykloi.normalize.engine import ActionType, DiffPlan, compute_diff
 from kykloi.normalize.graph import (

@@ -8,7 +8,6 @@ from .citations import (
     CITATION_PATTERN,
     CITEKEY_PATTERN,
     CitationDiagnostic,
-    audit_citations,
     extract_bibtex_keys,
     extract_citation_keys_with_lines,
     extract_embedded_reference_ids,
@@ -45,7 +44,6 @@ __all__ = [
     "extract_bibtex_keys",
     "extract_citation_keys_with_lines",
     "extract_embedded_reference_ids",
-    "audit_citations",
     # Markdown & Delimiters
     "mask_code_and_delimiters",
     "mask_inline_code_spans",
@@ -58,3 +56,11 @@ __all__ = [
     "setup_logging",
     "timed_step",
 ]
+
+
+def __getattr__(name: str):
+    if name == "audit_citations":
+        from kykloi.normalize.citations import audit_citations
+
+        return audit_citations
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

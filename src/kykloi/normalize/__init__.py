@@ -3,10 +3,10 @@ system/normalize - Content Normalization and Read-Only Diagnostic Engine.
 Part of Project Kykloi.
 """
 
+from .citations import audit_citations
 from .cli import (
     CitationDiagnostic,
     NormalizationPlan,
-    audit_citations,
     build_normalization_plan,
     execute_normalization_plan,
     main,
