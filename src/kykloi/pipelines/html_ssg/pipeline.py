@@ -74,19 +74,6 @@ DEFAULT_TEMPLATE = PIPELINE_DIR / "templates" / "pandoc-template.html"
 LUA_FILTER = PIPELINE_DIR / "translate-links.lua"
 
 
-def _ensure_pipeline_assets():
-    """Synchronizes static assets and root icons from build/ into html_ssg/ if not yet present."""
-    build_dir = PIPELINE_DIR.parent.parent / "build"
-    for folder in ("assets", "root"):
-        dst = PIPELINE_DIR / folder
-        src = build_dir / folder
-        if not dst.exists() and src.is_dir():
-            shutil.copytree(src, dst)
-
-
-_ensure_pipeline_assets()
-
-
 def compute_global_dependencies_hash(
     bibliography_file: Optional[Path] = None,
     config_file: Optional[Path] = None,
@@ -142,7 +129,6 @@ class HtmlSSGPipeline(BasePipeline):
         **kwargs: Any,
     ) -> PipelineResult:
         t0 = time.perf_counter()
-        _ensure_pipeline_assets()
 
         log = setup_logging(
             subsystem="compiler",
