@@ -6,23 +6,17 @@ Validates tools-manifest.json against physical archives in system/tools/archives
 """
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
 
+from kykloi.storage.scanner import compute_file_sha256
+
+compute_sha256 = compute_file_sha256
+
 TOOLS_DIR = Path(__file__).resolve().parent
 MANIFEST_PATH = TOOLS_DIR / "tools-manifest.json"
 ARCHIVES_DIR = TOOLS_DIR / "archives"
-
-
-def compute_sha256(path: Path) -> str:
-    """Computes SHA-256 hexadecimal hash of a file."""
-    hasher = hashlib.sha256()
-    with open(path, "rb") as f:
-        while chunk := f.read(65536):
-            hasher.update(chunk)
-    return hasher.hexdigest()
 
 
 def verify_manifest_checksums(

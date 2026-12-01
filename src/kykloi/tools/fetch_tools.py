@@ -6,13 +6,16 @@ Retrieves and validates offline toolchain archives using only Python standard li
 """
 
 import argparse
-import hashlib
 import json
 import platform
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from kykloi.storage.scanner import compute_file_sha256
+
+compute_sha256 = compute_file_sha256
 
 TOOLS_DIR = Path(__file__).resolve().parent
 MANIFEST_PATH = TOOLS_DIR / "tools-manifest.json"
@@ -60,15 +63,6 @@ def detect_host_targets() -> tuple[str, str]:
         return pandoc_target, py_target
 
     raise RuntimeError(f"Unsupported operational platform: {sys_name} ({machine})")
-
-
-def compute_sha256(file_path: Path) -> str:
-    """Computes SHA-256 hexadecimal hash of a file."""
-    hasher = hashlib.sha256()
-    with open(file_path, "rb") as f:
-        while chunk := f.read(65536):
-            hasher.update(chunk)
-    return hasher.hexdigest()
 
 
 def download_file(url: str, dest_path: Path, expected_sha256: str) -> bool:

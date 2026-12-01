@@ -55,12 +55,15 @@ def is_secure_rel_path(rel_posix_path: str) -> bool:
 
 
 def compute_file_sha256(file_path: Path) -> str:
-    """Computes SHA-256 hash using 64 KiB buffer chunks."""
+    """Computes SHA-256 hash using 64 KiB buffer chunks. Returns empty string on OSError."""
     hasher = hashlib.sha256()
-    with open(file_path, "rb") as f:
-        while chunk := f.read(65536):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+    try:
+        with open(file_path, "rb") as f:
+            while chunk := f.read(65536):
+                hasher.update(chunk)
+        return hasher.hexdigest()
+    except OSError:
+        return ""
 
 
 @dataclass(frozen=True)

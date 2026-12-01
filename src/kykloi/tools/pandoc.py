@@ -3,7 +3,6 @@ kykloi.tools.pandoc - Cross-platform Pandoc runtime discovery and binary orchest
 Part of Project Kykloi.
 """
 
-import hashlib
 import json
 import os
 import platform
@@ -14,20 +13,9 @@ from pathlib import Path
 
 from kykloi.logger import get_logger
 from kykloi.paths import TOOLS_DIR
+from kykloi.storage.scanner import compute_file_sha256 as compute_file_hash
 
 MIN_PANDOC_VERSION = (3, 0)
-
-
-def compute_file_hash(path: Path) -> str:
-    """Computes SHA-256 digest of a binary file on disk."""
-    hasher = hashlib.sha256()
-    try:
-        with open(path, "rb") as f:
-            while chunk := f.read(65536):
-                hasher.update(chunk)
-        return hasher.hexdigest()
-    except OSError:
-        return ""
 
 
 def probe_pandoc_version(executable: str | Path) -> tuple[int, ...] | None:
