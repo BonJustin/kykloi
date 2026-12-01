@@ -15,3 +15,8 @@ kykloi = "kykloi.cli.main:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kykloi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v --tb=short"
