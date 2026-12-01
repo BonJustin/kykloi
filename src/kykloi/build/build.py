@@ -6,11 +6,15 @@ Delegates execution to kykloi.pipelines.html_ssg.HtmlSSGPipeline.
 """
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
 
+from kykloi.core.config import (
+    DEFAULT_CONFIG,
+    load_vault_config,
+    save_vault_config,
+)
 from kykloi.core.frontmatter import extract_frontmatter_metadata
 from kykloi.crypto import (
     ACTIVE_ENGINE_NAME,
@@ -67,46 +71,6 @@ NORM_DB_PATH = Path(os.environ.get("KYKLOI_DB_PATH") or DEFAULT_NORM_DB).resolve
 CONFIG_PATH = Path(
     os.environ.get("KYKLOI_CONFIG_PATH") or DEFAULT_CONFIG_PATH
 ).resolve()
-
-DEFAULT_CONFIG = {
-    "vault_title": "Κύκλοι",
-    "brand_text": "JmB²",
-    "title_prefix": "",
-}
-
-
-def load_vault_config(config_path: Path = CONFIG_PATH) -> dict[str, str]:
-    config = dict(DEFAULT_CONFIG)
-    if config_path.is_file():
-        try:
-            with open(config_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                for k in ("vault_title", "brand_text", "title_prefix"):
-                    if k in data and isinstance(data[k], str):
-                        config[k] = data[k]
-        except Exception:
-            pass
-    return config
-
-
-def save_vault_config(
-    vault_title: str,
-    brand_text: str,
-    title_prefix: str = "",
-    config_path: Path = CONFIG_PATH,
-) -> None:
-    config_data = {
-        "vault_title": vault_title,
-        "brand_text": brand_text,
-        "title_prefix": title_prefix,
-    }
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_file = config_path.with_suffix(".tmp")
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(config_data, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    temp_file.replace(config_path)
 
 
 def parse_args():

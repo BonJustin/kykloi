@@ -3,6 +3,11 @@ system/build - Deterministic Static Site Compiler and Pandoc Orchestration Subsy
 Part of Project Kykloi.
 """
 
+from kykloi.core.config import (
+    DEFAULT_CONFIG,
+    load_vault_config,
+    save_vault_config,
+)
 from kykloi.crypto import (
     ACTIVE_ENGINE_NAME,
     _resolve_active_crypto_engine,
@@ -16,10 +21,7 @@ from kykloi.tools.pandoc import (
 
 from .build import (
     CONFIG_PATH,
-    DEFAULT_CONFIG,
-    load_vault_config,
     main,
-    save_vault_config,
 )
 
 __all__ = [

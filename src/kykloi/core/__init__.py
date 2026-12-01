@@ -12,6 +12,11 @@ from .citations import (
     extract_citation_keys_with_lines,
     extract_embedded_reference_ids,
 )
+from .config import (
+    DEFAULT_CONFIG,
+    load_vault_config,
+    save_vault_config,
+)
 from .frontmatter import (
     extract_frontmatter_lines,
     extract_frontmatter_metadata,
@@ -61,6 +66,10 @@ __all__ = [
     "get_logger",
     "setup_logging",
     "timed_step",
+    # Configuration
+    "DEFAULT_CONFIG",
+    "load_vault_config",
+    "save_vault_config",
 ]
 
 

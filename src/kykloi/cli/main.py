@@ -16,10 +16,6 @@ from kykloi.backup import (
     prune_previous_backups,
     run_interactive_backup,
 )
-from kykloi.build import (
-    load_vault_config,
-    save_vault_config,
-)
 from kykloi.cli.server import (
     run_server_foreground,
     start_background_server,
@@ -29,6 +25,10 @@ from kykloi.cli.tui import (
     execute_build,
     interactive_menu,
     print_crypto_diagnostics,
+)
+from kykloi.core.config import (
+    load_vault_config,
+    save_vault_config,
 )
 from kykloi.logger import get_logger, setup_logging
 from kykloi.normalize.cli import (

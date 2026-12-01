@@ -17,10 +17,12 @@ from kykloi.build import (
     ACTIVE_ENGINE_NAME,
     CONFIG_PATH,
     _resolve_active_crypto_engine,
+)
+from kykloi.cli.server import set_compiling_state
+from kykloi.core.config import (
     load_vault_config,
     save_vault_config,
 )
-from kykloi.cli.server import set_compiling_state
 from kykloi.logger import get_logger
 from kykloi.normalize.cli import (
     recover_uncommitted_journal,
