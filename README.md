@@ -147,43 +147,58 @@ When launched via `launch.sh` or `launch.bat`:
 Invoking `./launch.sh`, `launch.bat`, `kykloi`, or `python3 -m kykloi` without action flags starts an embedded background HTTP server and displays the interactive control plane:
 
 ```text
-==================== KYKLOI CONTROL PLANE ====================
-  Status:     Vault: Ready (http://127.0.0.1:8000/) | Not Compiled
-  Passphrase: [Set] | [Not Set]
-  Ledger:     [Indexed (X notes, Y assets)] | [Uninitialized] | [Degraded]
-  Crypto:     [OpenSSL (C-ABI libcrypto.so.3)] | [Pure-Python (SLOW)]
-==============================================================
-  [1] Compile Site (Incremental)
-  [2] Rebuild Site (Clean Purge)
-  [3] Audit Vault Health (Dead Links & Filename Check)
-  [4] Normalize Vault Filenames (Renames On Disk)
-  [5] Scaffold New Archival Note
-  [6] Set / Update Secure Passphrase
-  [7] Open Vault in Default Browser
-  [8] Cryptographic Acceleration Diagnostics
-  [9] Create Archival Vault Backup (.zip)
- [10] Configure Vault Identity (Title & Brand)
- [11] Pre-Package Portable Toolchain (Download Multi-Platform Archives)
+============================== KYKLOI - MAIN ==============================
+  Status:     Vault: Ready (http://127.0.0.1:8000)
+  Passphrase: [Set]  |  Ledger: [Indexed (X notes, Y assets)]  |  Crypto: [C-ABI]
+===========================================================================
+  [1] Vault & Content Management
+  [2] Vault Backups & Storage
+  [3] Security & Cryptography
+  [4] Toolchain & Diagnostics
+  [5] Static Website Generation
   [0] Exit
-==============================================================
+===========================================================================
 ```
 
-### Menu Action Breakdown
+### Menu Structure & Recipe Breakdown
 
-* `[1] Compile Site (Incremental)`: Runs vault audit, prompts for unresolved normalizations or broken links, prompts for `/secure/` passphrase if encrypted content exists, and compiles modified files using stat caching.
-* `[2] Rebuild Site (Clean Purge)`: Purges `dist/` and build manifests, rebuilding all assets and documents from scratch.
-* `[3] Audit Vault Health`: Non-destructive, read-only analysis of filenames, directory structure, dead relative links, unanchored citations, and security boundary violations.
-* `[4] Normalize Vault Filenames`: Interactively calculates and applies on-disk physical renames to align file stems with the `YYYYMMDDHHMMSS-slug` convention.
-* `[5] Scaffold New Archival Note`: Interactive wizard generating a new note with slugified stem, valid EDTF date, and standard frontmatter.
-* `[6] Set / Update Secure Passphrase`: Prompts for passphrase held strictly in volatile daemon memory (never persisted to disk) for `/secure/` compilation.
-* `[7] Open Vault in Default Browser`: Triggers OS default browser to open the bound daemon URL (offers compilation if unbuilt).
-* `[8] Cryptographic Acceleration Diagnostics`: Displays active AES-GCM engine, C-ABI bindings, and hardware instruction set acceleration status.
-* `[9] Create Archival Vault Backup (.zip)`: Compresses `content/` into a timestamped zip archive with a companion SHA-256 verification sidecar.
-* `[10] Configure Vault Identity`: Prompts to update `vault_title`, `brand_text`, and browser `title_prefix` in `src/kykloi/config.json`.
-* `[11] Pre-Package Portable Toolchain`: Sub-menu to fetch offline Python and Pandoc archives for multi-platform USB deployment:
-  * `[1] Download complete multi-platform toolchain` (All targets: Linux x86_64/arm64 gnu/musl, macOS x86_64/arm64, Windows x86_64/arm64; ~330 MB).
-  * `[2] Download host toolchain only` (Current operating system/architecture only; ~50 MB).
-* `[0] Exit`: Terminates background HTTP server daemon and exits cleanly.
+#### 1. Vault & Content Management (`KYKLOI > VAULT & CONTENT MANAGEMENT`)
+
+* `[1] New Markdown Document`: Interactive wizard generating a new note with slugified stem, valid EDTF date, and standard YAML frontmatter.
+* `[2] Audit Vault Health (Read-Only)`: Non-destructive, read-only analysis of filenames, directory structure, dead relative links, unanchored citations, and security boundary violations; writes `logs/broken-links.log`.
+* `[3] Normalize Filenames & Heal Internal Links`: Interactively calculates and applies on-disk physical renames (`YYYYMMDDHHMMSS-slug`), heals markdown links in-place, synchronizes SQLite catalog, and prunes empty directories.
+* `[4] Vault Status Summary`: Detailed scorecard of cataloged notes, media assets, citations, frontmatter records, and build artifacts from `vault-index.db`.
+* `[0] Back to Main Menu`
+
+#### 2. Vault Backups & Storage (`KYKLOI > VAULT BACKUPS & STORAGE`)
+
+* `[1] Backup Vault to ZIP`: Compresses `content/` into a timestamped zip archive with a companion SHA-256 verification sidecar in `backups/`, prompting to prune older archives.
+* `[2] Purge Caches & Temp Files`: Clears ephemeral caches, `.norm_case_tmp_*` remnants, Python bytecode caches, and temporary build sandboxes without touching user content.
+* `[0] Back to Main Menu`
+
+#### 3. Security & Cryptography (`KYKLOI > SECURITY & CRYPTOGRAPHY`)
+
+* `[1] Set / Update Secure Passphrase`: Prompts for passphrase held strictly in volatile memory (never persisted to disk) for `/secure/` client-side encryption.
+* `[2] Clear Passphrase`: Purges the active encryption key from session memory and environment.
+* `[3] Cryptography Acceleration Status`: Displays active AES-GCM engine, C-ABI bindings, hardware instruction set acceleration status (AES-NI / NEON), and KAT validation.
+* `[0] Back to Main Menu`
+
+#### 4. Toolchain & Diagnostics (`KYKLOI > TOOLCHAIN & DIAGNOSTICS`)
+
+* `[1] Verify Toolchain Integrity`: Audits staged offline archives in `src/kykloi/tools/archives/` against `tools-manifest.json` cryptographic hashes.
+* `[2] Download Multi-Platform Toolchain`: Downloads offline Python and Pandoc archives for all target platforms (~330 MB) to stage Kykloi as an offline USB appliance.
+* `[3] Run Field Test Suite`: Executes operational lifecycle verification, crypto roundtrips, and server protocol diagnostics, recording reports in `logs/`.
+* `[4] Run Modular Unit & Integration Tests`: Executes in-memory unit and integration test suites.
+* `[0] Back to Main Menu`
+
+#### 5. Static Website Generation (`KYKLOI > STATIC WEBSITE GENERATION`)
+
+* `[1] Set Identity (Banner & Titles)`: Interactive wizard to update `vault_title`, `brand_text`, and browser `title_prefix` in `src/kykloi/config.json`.
+* `[2] Build Site (Incremental)`: Runs vault audit, prompts for unresolved normalizations or broken links, prompts for `/secure/` passphrase if encrypted content exists, and compiles modified files.
+* `[3] Purge & Rebuild Site (Complete)`: Purges `dist/` and build manifests, rebuilding all assets and documents from scratch.
+* `[4] Dry Run Build Site`: Simulates site compilation without writing files or mutating the database.
+* `[5] Open in Default Browser`: Verifies distribution readiness (offers compilation if unbuilt) and opens the bound preview URL in default browser.
+* `[0] Back to Main Menu`
 
 ---
 
