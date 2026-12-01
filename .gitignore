@@ -12,7 +12,6 @@ wheels/
 .ruff_cache/
 .coverage
 htmlcov/
-kykloi_test_*
 
 # --- Secrets & Environment Overrides ---
 .env
@@ -39,8 +38,7 @@ logs/*
 # --- User Content & Generated Distribution Artifacts ---
 content/*
 !content/.gitkeep
-dist/*
-!dist/.gitkeep
+dist/
 backups/*
 !backups/.gitkeep
 *.zip.sha256
@@ -48,6 +46,11 @@ backups/*
 # --- Portable Toolchain Archives ---
 src/kykloi/tools/archives/*
 !src/kykloi/tools/archives/.gitkeep
+
+# --- Probe & Test Cache ---
+.probe_*
+kykloi_*_test_*
+kykloi_test_*
 
 # --- IDE & Editor State ---
 .vscode/
