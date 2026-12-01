@@ -37,6 +37,7 @@ from kykloi.normalize.cli import (
 from kykloi.paths import (
     LOGS_DIR,
     PROJECT_ROOT,
+    purge_ephemeral_runtimes,
 )
 from kykloi.paths import (
     PACKAGE_DIR as SYSTEM_DIR,
@@ -179,40 +180,6 @@ def print_environment_report():
     print(
         "================================================================================\n"
     )
-
-
-def purge_ephemeral_runtimes():
-    """Purges extracted runtime caches in temporary directories."""
-    cleaned = []
-    candidates = []
-
-    if sys.platform == "win32":
-        temp_dir = Path(
-            os.environ.get("TEMP", os.environ.get("LOCALAPPDATA", "C:\\Temp"))
-        )
-        candidates.extend(temp_dir.glob("kykloi_runtime_*"))
-        candidates.extend(temp_dir.glob("kykloi_pandoc_*"))
-    else:
-        for base in [
-            Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kykloi",
-            Path("/var/tmp/kykloi"),
-            Path("/tmp/kykloi"),
-        ]:
-            if base.exists():
-                candidates.append(base)
-
-    for item in candidates:
-        try:
-            if item.is_dir():
-                shutil.rmtree(item)
-                cleaned.append(str(item))
-            elif item.is_file():
-                item.unlink()
-                cleaned.append(str(item))
-        except OSError:
-            pass
-
-    return cleaned
 
 
 def hydrate_fixtures_to(target_dir: Path) -> int:

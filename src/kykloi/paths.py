@@ -6,6 +6,8 @@ Provides deterministic resolution of workspace root and subsystem paths.
 from __future__ import annotations
 
 import os
+import shutil
+import sys
 from pathlib import Path
 
 
@@ -42,3 +44,37 @@ CONFIG_PATH = PACKAGE_DIR / "config.json"
 ABOUT_MD_PATH = PACKAGE_DIR / "about.md"
 BUILD_DIR = PACKAGE_DIR / "build"
 TOOLS_DIR = PACKAGE_DIR / "tools"
+
+
+def purge_ephemeral_runtimes() -> list[str]:
+    """Purges extracted runtime caches in temporary directories."""
+    cleaned: list[str] = []
+    candidates: list[Path] = []
+
+    if sys.platform == "win32":
+        temp_dir = Path(
+            os.environ.get("TEMP", os.environ.get("LOCALAPPDATA", "C:\\Temp"))
+        )
+        candidates.extend(temp_dir.glob("kykloi_runtime_*"))
+        candidates.extend(temp_dir.glob("kykloi_pandoc_*"))
+    else:
+        for base in [
+            Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kykloi",
+            Path("/var/tmp/kykloi"),
+            Path("/tmp/kykloi"),
+        ]:
+            if base.exists():
+                candidates.append(base)
+
+    for item in candidates:
+        try:
+            if item.is_dir():
+                shutil.rmtree(item)
+                cleaned.append(str(item))
+            elif item.is_file():
+                item.unlink()
+                cleaned.append(str(item))
+        except OSError:
+            pass
+
+    return cleaned

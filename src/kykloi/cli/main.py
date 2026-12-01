@@ -579,7 +579,7 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     # 6. Ephemeral Runtime Cache Reset
     if getattr(args, "purge_cache", False):
-        from kykloi.test_runner import purge_ephemeral_runtimes
+        from kykloi.paths import purge_ephemeral_runtimes
 
         purged = purge_ephemeral_runtimes()
         for p in purged:
