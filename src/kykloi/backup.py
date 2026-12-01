@@ -15,7 +15,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from kykloi.logger import get_logger
+from kykloi.core.logger import get_logger
 from kykloi.paths import BACKUPS_DIR as DEFAULT_BACKUP_DIR
 from kykloi.paths import CONTENT_DIR
 from kykloi.storage.scanner import is_junk_path

@@ -23,12 +23,12 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from kykloi.core.frontmatter import extract_frontmatter_metadata
+from kykloi.core.logger import setup_logging, timed_step
 from kykloi.crypto import (
     ACTIVE_ENGINE_NAME,
     compute_passphrase_fingerprint,
     verify_cryptographic_engine,
 )
-from kykloi.logger import setup_logging, timed_step
 from kykloi.normalize.cli import (
     recover_uncommitted_journal,
     sync_db_with_disk,

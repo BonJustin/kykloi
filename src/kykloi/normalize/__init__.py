@@ -28,7 +28,6 @@ from .cli import (
     NormalizationPlan,
     build_normalization_plan,
     execute_normalization_plan,
-    main,
     recover_uncommitted_journal,
     run_audit,
     run_normalization_pipeline,
@@ -99,5 +98,4 @@ __all__ = [
     "run_audit",
     "run_normalization_pipeline",
     "scaffold_new_document",
-    "main",
 ]

@@ -6,7 +6,7 @@ Part of Project Kykloi.
 import sqlite3
 from pathlib import Path
 
-from kykloi.logger import get_logger
+from kykloi.core.logger import get_logger
 
 
 def build_sqlite_search_index(

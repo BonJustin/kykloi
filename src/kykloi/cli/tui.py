@@ -18,8 +18,8 @@ from kykloi.core.config import (
     load_vault_config,
     save_vault_config,
 )
+from kykloi.core.logger import get_logger
 from kykloi.crypto import ACTIVE_ENGINE_NAME, _resolve_active_crypto_engine
-from kykloi.logger import get_logger
 from kykloi.normalize.cli import (
     recover_uncommitted_journal,
     run_audit,

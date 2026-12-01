@@ -29,14 +29,13 @@ kykloi/
 ├── pyproject.toml              # Standard Python packaging metadata
 └── src/kykloi/                 # Core engine package
     ├── __main__.py             # Executable module entry point (`python -m kykloi`)
-    ├── launch.py               # Interactive CLI launcher and legacy entry point
     ├── backup.py               # Archival backup generator (hardened ZIP + SHA-256 sidecar)
     ├── paths.py                # Centralized workspace path resolution
     ├── config.json             # Vault identity configuration (title, brand, tab prefix)
     ├── about.md                # Default vault about/colophon content
     ├── test_runner.py          # Field test harness and environment diagnostic suite
     ├── cli/                    # Unified command-line interface & server
-    │   ├── main.py             # CLI parser, subcommand router, and pre-parse normalizer
+    │   ├── main.py             # CLI parser and unified subcommand router
     │   ├── server.py           # Threaded HTTP preview server and range handler
     │   └── tui.py              # Interactive console control plane (TUI)
     ├── core/                   # Shared foundational utilities
@@ -344,31 +343,7 @@ kykloi new [OPTIONS]
 
 ---
 
-### 6.3 Backwards-Compatible Legacy Flags
-
-For seamless backward compatibility with existing scripts and workflows, top-level flags are automatically normalized into canonical subcommands prior to parsing:
-
-| Legacy Flag | Canonical Subcommand Equivalent | Description |
-| :--- | :--- | :--- |
-| `kykloi --build` | `kykloi build` | Compile static distribution |
-| `kykloi --audit` | `kykloi audit` | Run vault health analysis |
-| `kykloi --normalize` | `kykloi normalize` | Interactively normalize filenames |
-| `kykloi --auto-normalize` | `kykloi normalize --auto` | Automatically apply filename renames |
-| `kykloi --test` | `kykloi test --field` | Execute field test diagnostics suite |
-| `kykloi --clean-test` | `kykloi test --field --clean` | Execute field tests and clean sandbox |
-| `kykloi --unit-test` | `kykloi test --unit` | Execute modular unit tests |
-| `kykloi --test-all` | `kykloi test --all` | Execute all test suites |
-| `kykloi --backup` | `kykloi backup` | Create archival vault backup |
-| `kykloi --purge-cache` | `kykloi purge` | Purge temporary runtime caches |
-| `kykloi --crypto-info` | `kykloi info` | Display cryptographic engine status |
-| `kykloi --new` | `kykloi new` | Scaffold a new note |
-| `kykloi --set-title STR` | `kykloi config --title STR` | Update vault title |
-| `kykloi --set-brand STR` | `kykloi config --brand STR` | Update vault brand |
-| `kykloi --set-title-prefix STR` | `kykloi config --prefix STR` | Update tab title prefix |
-
----
-
-### 6.4 Offline Toolchain Utilities
+### 6.3 Offline Toolchain Utilities
 
 Toolchain management tools are accessible via top-level flags or direct module execution:
 
@@ -389,16 +364,6 @@ kykloi --fetch-force
 # Verify checksums of physical archives against manifest:
 python3 -m kykloi.tools.verify_manifest [--manifest PATH] [--archives PATH] [--update]
 ```
-
----
-
-### 6.5 Delegation Shims
-
-For compatibility with legacy references, minimal delegation shims remain available:
-
-* `src/kykloi/launch.py` -> delegates directly to `kykloi.cli.main.main()`
-* `src/kykloi/build/build.py` -> delegates directly to `kykloi.pipelines.html_ssg.pipeline.HtmlSSGPipeline`
-* `src/kykloi/normalize/cli.py` -> translates legacy flags and delegates to `kykloi.cli.main.main()`
 
 ---
 

@@ -15,7 +15,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Optional, Tuple
 
-from kykloi.logger import get_logger
+from kykloi.core.logger import get_logger
 from kykloi.paths import DIST_DIR
 
 mimetypes.init()

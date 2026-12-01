@@ -30,7 +30,7 @@ from kykloi.core.config import (
     load_vault_config,
     save_vault_config,
 )
-from kykloi.logger import get_logger, setup_logging
+from kykloi.core.logger import get_logger, setup_logging
 from kykloi.normalize.cli import (
     recover_uncommitted_journal,
     run_audit,
@@ -85,57 +85,6 @@ def print_pipeline_list() -> None:
     for name, pipe in sorted(pipelines.items()):
         print(f"  • {name}: {pipe.description}")
     print()
-
-
-def normalize_cli_args(argv: list[str]) -> list[str]:
-    """
-    Normalizes legacy CLI arguments and action flags into canonical subcommands.
-    Allows backward-compatible invocations (e.g. kykloi --build, kykloi --audit).
-    """
-    if not argv:
-        return argv
-
-    flag_to_subcommand = {
-        "--build": "build",
-        "--audit": "audit",
-        "--normalize": "normalize",
-        "--auto-normalize": "normalize",
-        "--test": "test",
-        "--clean-test": "test",
-        "--unit-test": "test",
-        "--test-all": "test",
-        "--backup": "backup",
-        "--purge-cache": "purge",
-        "--crypto-info": "info",
-        "--new": "new",
-        "--config": "config",
-        "--set-title": "config",
-        "--set-brand": "config",
-        "--set-title-prefix": "config",
-    }
-
-    first_arg = argv[0]
-    if first_arg in flag_to_subcommand and len(argv) > 0:
-        cmd = flag_to_subcommand[first_arg]
-        remaining = [a for a in argv[1:] if a != first_arg]
-        if first_arg == "--auto-normalize":
-            remaining.append("--auto")
-        elif first_arg == "--unit-test":
-            remaining.extend(["--unit"])
-        elif first_arg == "--clean-test":
-            remaining.extend(["--field", "--clean"])
-        elif first_arg == "--test-all":
-            remaining.extend(["--all"])
-        elif first_arg == "--test":
-            remaining.extend(["--field"])
-        elif first_arg == "--set-title":
-            remaining = ["--title", *remaining]
-        elif first_arg == "--set-brand":
-            remaining = ["--brand", *remaining]
-        elif first_arg == "--set-title-prefix":
-            remaining = ["--prefix", *remaining]
-        return [cmd, *remaining]
-    return argv
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -359,9 +308,7 @@ def create_parser() -> argparse.ArgumentParser:
     )
     p_norm.add_argument(
         "--auto",
-        "--auto-apply",
         action="store_true",
-        dest="auto",
         help="Automatically apply filename renames without interactive prompt.",
     )
     p_norm.add_argument(
@@ -440,16 +387,12 @@ def create_parser() -> argparse.ArgumentParser:
     )
     p_backup.add_argument(
         "--dest",
-        "--backup-dest",
-        dest="backup_dest",
         type=str,
         default=None,
         help="Destination directory for backup archive (default: backups/).",
     )
     p_backup.add_argument(
         "--name",
-        "--backup-name",
-        dest="backup_name",
         type=str,
         default=None,
         help="Optional explicit archive filename (default: timestamped).",
@@ -483,25 +426,18 @@ def create_parser() -> argparse.ArgumentParser:
     )
     p_config.add_argument(
         "--title",
-        "--set-title",
-        dest="title",
         type=str,
         default=None,
         help="Update vault title in config.json.",
     )
     p_config.add_argument(
         "--brand",
-        "--set-brand",
-        dest="brand",
         type=str,
         default=None,
         help="Update vault brand / monogram in config.json.",
     )
     p_config.add_argument(
         "--prefix",
-        "--title-prefix",
-        "--set-title-prefix",
-        dest="prefix",
         type=str,
         default=None,
         help="Update browser note title prefix in config.json.",
@@ -529,11 +465,10 @@ def create_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[list[str]] = None) -> None:
     """Main CLI entry point."""
-    raw_args = list(sys.argv[1:] if argv is None else argv)
-    normalized_args = normalize_cli_args(raw_args)
+    args_list = list(sys.argv[1:] if argv is None else argv)
 
     parser = create_parser()
-    args = parser.parse_args(normalized_args)
+    args = parser.parse_args(args_list)
 
     # Global listing & toolchain download flags
     if getattr(args, "list_pipelines", False):
@@ -670,8 +605,8 @@ def main(argv: Optional[list[str]] = None) -> None:
             sys.exit(code)
 
         case "backup":
-            backup_dest = getattr(args, "backup_dest", None)
-            backup_name = getattr(args, "backup_name", None)
+            backup_dest = getattr(args, "dest", None)
+            backup_name = getattr(args, "name", None)
             prune_old = getattr(args, "prune_old", False)
             src_dir = args.src.resolve() if getattr(args, "src", None) else CONTENT_DIR
 
@@ -822,7 +757,6 @@ __all__ = [
     "create_parser",
     "ensure_host_pandoc_staged",
     "main",
-    "normalize_cli_args",
     "print_pipeline_list",
 ]
 

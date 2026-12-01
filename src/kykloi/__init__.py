@@ -1,5 +1,5 @@
 """
-system - Autonomous Control Hub, Archival Normalization, and SSG Engine for Kykloi.
+kykloi - Autonomous Control Hub, Archival Normalization, and SSG Engine.
 Part of Project Kykloi.
 """
 
@@ -9,7 +9,7 @@ from .backup import (
     prune_previous_backups,
     run_interactive_backup,
 )
-from .logger import get_logger, setup_logging
+from .core.logger import get_logger, setup_logging
 
 __all__ = [
     "create_vault_backup",

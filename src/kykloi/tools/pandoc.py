@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from kykloi.logger import get_logger
+from kykloi.core.logger import get_logger
 from kykloi.paths import TOOLS_DIR
 from kykloi.storage.scanner import compute_file_sha256 as compute_file_hash
 

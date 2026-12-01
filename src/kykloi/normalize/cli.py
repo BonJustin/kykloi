@@ -16,8 +16,8 @@ from kykloi.core.citations import CitationDiagnostic
 from kykloi.core.frontmatter import (
     extract_frontmatter_metadata,
 )
+from kykloi.core.logger import get_logger
 from kykloi.core.slugify import slugify_stem
-from kykloi.logger import get_logger
 from kykloi.normalize.citations import audit_citations
 from kykloi.normalize.engine import ActionType, DiffPlan, compute_diff
 from kykloi.normalize.graph import (
@@ -818,43 +818,3 @@ def run_normalization_pipeline(
             f"{GREEN}[SUCCESS] Vault normalized, links healed, and ledger updated.{RESET}\n"
         )
         return 0
-
-
-def main(argv: Optional[list[str]] = None) -> None:
-    from kykloi.cli.main import main as cli_main
-
-    raw_args = sys.argv[1:] if argv is None else argv
-    translated: list[str] = []
-    is_normalize = False
-    is_new = False
-
-    idx = 0
-    while idx < len(raw_args):
-        arg = raw_args[idx]
-        if arg == "--vault-dir" and idx + 1 < len(raw_args):
-            translated.extend(["--src", raw_args[idx + 1]])
-            idx += 2
-            continue
-        elif arg == "--auto-apply":
-            translated.append("--auto")
-            is_normalize = True
-        elif arg == "--normalize":
-            is_normalize = True
-        elif arg == "--new":
-            is_new = True
-        elif arg == "--audit":
-            pass
-        else:
-            translated.append(arg)
-        idx += 1
-
-    if is_new:
-        cli_main(["new", *translated])
-    elif is_normalize:
-        cli_main(["normalize", *translated])
-    else:
-        cli_main(["audit", *translated])
-
-
-if __name__ == "__main__":
-    main()
