@@ -3,7 +3,6 @@ system/normalize/cli.py - Filename Normalizer, Ledger Sync, and Vault Diagnostic
 Strict Zero-Mutation Archival Standard: Never alters the text inside user Markdown files.
 """
 
-import argparse
 import datetime
 import json
 import os
@@ -29,7 +28,7 @@ from kykloi.normalize.graph import (
     plan_link_healing,
     to_link_records,
 )
-from kykloi.paths import CONTENT_DIR, LOGS_DIR, NORM_DB_PATH
+from kykloi.paths import LOGS_DIR
 from kykloi.storage.db import DocMetadataRecord, FileRecord, VaultDB
 from kykloi.storage.scanner import (
     MARKDOWN_EXTENSIONS,
@@ -821,64 +820,40 @@ def run_normalization_pipeline(
         return 0
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Deterministic Content Normalizer & Vault Diagnostics for Project Kykloi."
-    )
-    parser.add_argument(
-        "--vault-dir",
-        type=Path,
-        default=CONTENT_DIR,
-        help="Path to content vault directory (default: content/)",
-    )
-    parser.add_argument(
-        "--db-path",
-        type=Path,
-        default=NORM_DB_PATH,
-        help="Path to SQLite ledger (default: src/kykloi/normalize/vault-index.db)",
-    )
-    parser.add_argument(
-        "--audit",
-        action="store_true",
-        help="Run read-only vault health check, diagnosing filenames, broken links, and boundaries.",
-    )
-    parser.add_argument(
-        "--normalize",
-        action="store_true",
-        help="Interactively normalize invalid file stems and directory names on disk.",
-    )
-    parser.add_argument(
-        "--auto-apply",
-        action="store_true",
-        help="Automatically apply filename normalizations without confirmation prompts.",
-    )
-    parser.add_argument(
-        "--new",
-        action="store_true",
-        help="Scaffold a new note with valid slug, frontmatter, and EDTF timestamp.",
-    )
-    return parser.parse_args()
+def main(argv: Optional[list[str]] = None) -> None:
+    from kykloi.cli.main import main as cli_main
 
+    raw_args = sys.argv[1:] if argv is None else argv
+    translated: list[str] = []
+    is_normalize = False
+    is_new = False
 
-def main():
-    args = parse_args()
-    if args.new:
-        scaffold_new_document(args.vault_dir)
-        sys.exit(0)
+    idx = 0
+    while idx < len(raw_args):
+        arg = raw_args[idx]
+        if arg == "--vault-dir" and idx + 1 < len(raw_args):
+            translated.extend(["--src", raw_args[idx + 1]])
+            idx += 2
+            continue
+        elif arg == "--auto-apply":
+            translated.append("--auto")
+            is_normalize = True
+        elif arg == "--normalize":
+            is_normalize = True
+        elif arg == "--new":
+            is_new = True
+        elif arg == "--audit":
+            pass
+        else:
+            translated.append(arg)
+        idx += 1
 
-    if args.audit:
-        code, _, _ = run_audit(args.vault_dir, args.db_path)
-        sys.exit(code)
-
-    if args.normalize:
-        code = run_normalization_pipeline(
-            args.vault_dir, args.db_path, auto_apply=args.auto_apply
-        )
-        sys.exit(code)
-
-    # Default action if invoked directly without flags: run audit
-    code, _, _ = run_audit(args.vault_dir, args.db_path)
-    sys.exit(code)
+    if is_new:
+        cli_main(["new", *translated])
+    elif is_normalize:
+        cli_main(["normalize", *translated])
+    else:
+        cli_main(["audit", *translated])
 
 
 if __name__ == "__main__":

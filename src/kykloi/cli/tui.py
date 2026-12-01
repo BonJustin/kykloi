@@ -13,16 +13,12 @@ from pathlib import Path
 from typing import Optional
 
 from kykloi.backup import run_interactive_backup
-from kykloi.build import (
-    ACTIVE_ENGINE_NAME,
-    CONFIG_PATH,
-    _resolve_active_crypto_engine,
-)
 from kykloi.cli.server import set_compiling_state
 from kykloi.core.config import (
     load_vault_config,
     save_vault_config,
 )
+from kykloi.crypto import ACTIVE_ENGINE_NAME, _resolve_active_crypto_engine
 from kykloi.logger import get_logger
 from kykloi.normalize.cli import (
     recover_uncommitted_journal,
@@ -31,6 +27,7 @@ from kykloi.normalize.cli import (
     scaffold_new_document,
 )
 from kykloi.paths import (
+    CONFIG_PATH,
     CONTENT_DIR,
     DIST_DIR,
     NORM_DB_PATH,

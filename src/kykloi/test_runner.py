@@ -24,12 +24,8 @@ from kykloi.backup import (
     find_previous_backups,
     prune_previous_backups,
 )
-from kykloi.build.build import (
-    ACTIVE_ENGINE_NAME,
-    probe_pandoc_version,
-    resolve_pandoc_binary,
-)
-from kykloi.launch import KykloiVaultHandler, ThreadedServer
+from kykloi.cli.server import KykloiVaultHandler, ThreadedServer
+from kykloi.crypto import ACTIVE_ENGINE_NAME
 from kykloi.normalize.cli import (
     audit_citations,
     run_normalization_pipeline,
@@ -44,6 +40,7 @@ from kykloi.paths import (
 )
 from kykloi.storage.db import VaultDB
 from kykloi.storage.scanner import is_junk_path, scan_vault
+from kykloi.tools.pandoc import probe_pandoc_version, resolve_pandoc_binary
 
 BUILD_SCRIPT = SYSTEM_DIR / "build" / "build.py"
 TEST_CONTENT_DIR = PROJECT_ROOT / "test-content"
