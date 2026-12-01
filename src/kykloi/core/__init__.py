@@ -22,6 +22,7 @@ from .frontmatter import (
     split_flow_items,
 )
 from .logger import get_logger, setup_logging, timed_step
+from .markdown import mask_code_and_delimiters, mask_inline_code_spans
 from .slugify import (
     is_valid_stem,
     sanitize_path_segments,
@@ -45,6 +46,9 @@ __all__ = [
     "extract_citation_keys_with_lines",
     "extract_embedded_reference_ids",
     "audit_citations",
+    # Markdown & Delimiters
+    "mask_code_and_delimiters",
+    "mask_inline_code_spans",
     # Slugify & Path Sanitization
     "is_valid_stem",
     "slugify_stem",

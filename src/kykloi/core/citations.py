@@ -13,8 +13,7 @@ from kykloi.core.frontmatter import (
     extract_frontmatter_metadata,
     parse_frontmatter_dict,
 )
-
-from kykloi.normalize.graph import mask_code_and_delimiters
+from kykloi.core.markdown import mask_code_and_delimiters
 from kykloi.normalize.scanner import (
     MARKDOWN_EXTENSIONS,
     ScannedFile,

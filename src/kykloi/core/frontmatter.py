@@ -6,7 +6,7 @@ Part of Project Kykloi.
 import re
 from typing import Any, Optional
 
-from kykloi.normalize.graph import mask_code_and_delimiters
+from kykloi.core.markdown import mask_code_and_delimiters
 
 _CITATION_PATTERN = None
 
