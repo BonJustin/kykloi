@@ -95,7 +95,6 @@ def mask_inline_code_spans(text: str) -> str:
                 i = end + delim_len
             else:
                 out.append(text[start:i])
-                i = n
         else:
             out.append(text[i])
             i += 1
