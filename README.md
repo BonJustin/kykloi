@@ -149,7 +149,9 @@ Invoking `./launch.sh`, `launch.bat`, `kykloi`, or `python3 -m kykloi` without a
 ```text
 ============================== KYKLOI - MAIN ==============================
   Status:     Vault: Ready (http://127.0.0.1:8000)
-  Passphrase: [Set]  |  Ledger: [Indexed (X notes, Y assets)]  |  Crypto: [C-ABI]
+  Passphrase: [Set]
+  Ledger:     [Indexed (X notes, Y assets)]
+  Crypto:     [OpenSSL (C-ABI libcrypto.so.3)]
 ===========================================================================
   [1] Vault & Content Management
   [2] Vault Backups & Storage

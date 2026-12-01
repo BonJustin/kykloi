@@ -398,11 +398,9 @@ def print_menu_header(
 
     print(f"\n{color}{banner_top}{RESET}")
     print(f"  {DIM}Status:{RESET}     {status_str}")
-    print(
-        f"  {DIM}Passphrase:{RESET} [{pw_status}]  |  "
-        f"{DIM}Ledger:{RESET} [{ledger_tag}]  |  "
-        f"{DIM}Crypto:{RESET} [{crypto_tag}]"
-    )
+    print(f"  {DIM}Passphrase:{RESET} [{pw_status}]")
+    print(f"  {DIM}Ledger:{RESET}     [{ledger_tag}]")
+    print(f"  {DIM}Crypto:{RESET}     [{crypto_tag}]")
     print(f"{color}{'=' * width}{RESET}")
 
 
