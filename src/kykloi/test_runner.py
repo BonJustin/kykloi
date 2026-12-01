@@ -16,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import unittest
 from pathlib import Path
 
 from kykloi.backup import (
@@ -825,7 +826,90 @@ def execute_field_test_suite(auto_cleanup: bool = False) -> int:
     return 1 if failed_tests else 0
 
 
+def run_modular_test_suite(
+    scope: str = "unit",
+    pattern: str = "test*.py",
+    verbosity: int = 2,
+) -> int:
+    """Executes standard library unittest test suites discovered under tests/."""
+    tests_dir = PROJECT_ROOT / "tests"
+    if not tests_dir.is_dir():
+        print(f"[FATAL] Test directory not found at: {tests_dir}", file=sys.stderr)
+        return 1
+
+    if scope == "unit":
+        start_dir = tests_dir / "unit"
+    elif scope == "integration":
+        start_dir = tests_dir / "integration"
+    elif scope in ("all", "modular"):
+        start_dir = tests_dir
+    else:
+        candidate = tests_dir / scope
+        if candidate.is_dir():
+            start_dir = candidate
+        else:
+            print(
+                f"[WARNING] Unknown test scope '{scope}', defaulting to full tests directory: {tests_dir}",
+                file=sys.stderr,
+            )
+            start_dir = tests_dir
+
+    if not start_dir.is_dir():
+        print(f"[FATAL] Target test path does not exist: {start_dir}", file=sys.stderr)
+        return 1
+
+    root_str = str(PROJECT_ROOT)
+    if root_str not in sys.path:
+        sys.path.insert(0, root_str)
+    src_str = str(PROJECT_ROOT / "src")
+    if src_str not in sys.path:
+        sys.path.insert(0, src_str)
+
+    print("=" * 80)
+    print(
+        f"               PROJECT KYKLOI - MODULAR TEST SUITE ({scope.upper()})             "
+    )
+    print("=" * 80)
+    print(f"Discovery Path: {start_dir}")
+    print(f"Top-Level Dir:  {PROJECT_ROOT}")
+    print(f"Pattern:        {pattern}")
+    print("-" * 80)
+
+    loader = unittest.TestLoader()
+    suite = loader.discover(
+        start_dir=str(start_dir),
+        pattern=pattern,
+        top_level_dir=str(PROJECT_ROOT),
+    )
+
+    t0 = time.perf_counter()
+    runner = unittest.TextTestRunner(verbosity=verbosity)
+    result = runner.run(suite)
+    elapsed = (time.perf_counter() - t0) * 1000.0
+
+    print("-" * 80)
+    print(f"Total Execution Duration: {elapsed:.2f} ms")
+    print(
+        f"Tests Run: {result.testsRun} | Failures: {len(result.failures)} | "
+        f"Errors: {len(result.errors)} | Skipped: {len(result.skipped)}"
+    )
+    if result.wasSuccessful():
+        print("OVERALL STATUS: SUCCESS")
+    else:
+        print("OVERALL STATUS: FAILED")
+    print("=" * 80 + "\n")
+
+    return 0 if result.wasSuccessful() else 1
+
+
 if __name__ == "__main__":
-    auto_clean = "--clean" in sys.argv or "--cleanup" in sys.argv
-    code = execute_field_test_suite(auto_cleanup=auto_clean)
+    if "--unit" in sys.argv:
+        code = run_modular_test_suite(scope="unit")
+    elif "--integration" in sys.argv:
+        code = run_modular_test_suite(scope="integration")
+    elif "--all" in sys.argv:
+        code = run_modular_test_suite(scope="all")
+    else:
+        auto_clean = "--clean" in sys.argv or "--cleanup" in sys.argv
+        code = execute_field_test_suite(auto_cleanup=auto_clean)
     sys.exit(code)

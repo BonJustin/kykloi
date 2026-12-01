@@ -180,12 +180,22 @@ def create_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--test",
         action="store_true",
-        help="Execute automated test suite.",
+        help="Execute automated field test suite (legacy).",
     )
     p.add_argument(
         "--clean-test",
         action="store_true",
-        help="Execute test suite and clean up workspace.",
+        help="Execute field test suite and clean up workspace.",
+    )
+    p.add_argument(
+        "--unit-test",
+        action="store_true",
+        help="Execute modular unit test suite.",
+    )
+    p.add_argument(
+        "--test-all",
+        action="store_true",
+        help="Execute all modular test suites (unit and integration).",
     )
     p.add_argument(
         "--purge-cache",
@@ -426,6 +436,63 @@ def create_parser() -> argparse.ArgumentParser:
         help="SQLite ledger path.",
     )
 
+    # 5. test subcommand
+    p_test = subparsers.add_parser(
+        "test", help="Execute unit, integration, or field test suites."
+    )
+    p_test.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        choices=["unit", "integration", "all", "field"],
+        help="Test scope: 'unit' (default), 'integration', 'all', or 'field'.",
+    )
+    p_test.add_argument(
+        "--unit",
+        action="store_true",
+        help="Run modular in-memory unit tests.",
+    )
+    p_test.add_argument(
+        "--integration",
+        action="store_true",
+        help="Run subsystem integration tests.",
+    )
+    p_test.add_argument(
+        "--field",
+        action="store_true",
+        help="Run operational field test diagnostics suite.",
+    )
+    p_test.add_argument(
+        "--all",
+        action="store_true",
+        help="Run all modular test suites (unit + integration).",
+    )
+    p_test.add_argument(
+        "--clean",
+        action="store_true",
+        help="Clean temporary test sandboxes when running field tests.",
+    )
+    p_test.add_argument(
+        "-k",
+        "--pattern",
+        type=str,
+        default="test*.py",
+        help="Test file pattern to match (default: 'test*.py').",
+    )
+    p_test.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="Minimal test output.",
+    )
+    p_test.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        default=False,
+        help="Verbose test output.",
+    )
+
     return p
 
 
@@ -520,7 +587,19 @@ def main(argv: Optional[list[str]] = None) -> None:
         print("Ephemeral caches and vault state cleared.")
         sys.exit(0)
 
-    # 7. Automated Test Suite
+    # 7. Automated Test Suite Flags
+    if getattr(args, "unit_test", False):
+        from kykloi.test_runner import run_modular_test_suite
+
+        code = run_modular_test_suite(scope="unit")
+        sys.exit(code)
+
+    if getattr(args, "test_all", False):
+        from kykloi.test_runner import run_modular_test_suite
+
+        code = run_modular_test_suite(scope="all")
+        sys.exit(code)
+
     if getattr(args, "test", False) or getattr(args, "clean_test", False):
         from kykloi.test_runner import execute_field_test_suite
 
@@ -535,6 +614,32 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     # 9. Subcommand Routing
     cmd = args.command
+
+    # --- Subcommand: test ---
+    if cmd == "test":
+        target = getattr(args, "target", None)
+        if getattr(args, "field", False) or target == "field":
+            from kykloi.test_runner import execute_field_test_suite
+
+            code = execute_field_test_suite(auto_cleanup=getattr(args, "clean", False))
+            sys.exit(code)
+
+        if getattr(args, "integration", False) or target == "integration":
+            scope = "integration"
+        elif getattr(args, "all", False) or target == "all":
+            scope = "all"
+        else:
+            scope = "unit"
+
+        from kykloi.test_runner import run_modular_test_suite
+
+        verbosity = 1 if getattr(args, "quiet", False) else 2
+        code = run_modular_test_suite(
+            scope=scope,
+            pattern=getattr(args, "pattern", "test*.py"),
+            verbosity=verbosity,
+        )
+        sys.exit(code)
 
     # --- Subcommand: build OR Flag: --build ---
     if cmd == "build" or getattr(args, "build", False):
