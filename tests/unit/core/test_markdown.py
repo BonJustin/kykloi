@@ -39,7 +39,10 @@ class TestMarkdownMasking(unittest.TestCase):
         )
         masked = mask_code_and_delimiters(content)
         self.assertEqual(len(masked), len(content))
-        self.assertEqual(masked.splitlines(), content.splitlines())
+        self.assertEqual(len(masked.splitlines()), len(content.splitlines()))
+        content_newlines = [i for i, c in enumerate(content) if c == "\n"]
+        masked_newlines = [i for i, c in enumerate(masked) if c == "\n"]
+        self.assertEqual(masked_newlines, content_newlines)
         # Link in normal text is preserved
         self.assertIn("[valid link](target.md)", masked)
         # Links inside code blocks and comments are masked out

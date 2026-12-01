@@ -20,7 +20,12 @@ from .frontmatter import (
     parse_yaml_scalar,
     split_flow_items,
 )
-from .logger import get_logger, setup_logging, timed_step
+from .logger import (
+    AnsiColorFormatter,
+    get_logger,
+    setup_logging,
+    timed_step,
+)
 from .markdown import mask_code_and_delimiters, mask_inline_code_spans
 from .slugify import (
     is_valid_stem,
@@ -52,6 +57,7 @@ __all__ = [
     "slugify_stem",
     "sanitize_path_segments",
     # Logging
+    "AnsiColorFormatter",
     "get_logger",
     "setup_logging",
     "timed_step",
