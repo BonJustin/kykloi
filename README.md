@@ -35,6 +35,7 @@ kykloi/
     ├── about.md                # Default vault about/colophon content
     ├── test_runner.py          # Field test harness and environment diagnostic suite
     ├── cli/                    # Unified command-line interface & server
+    │   ├── __main__.py         # CLI module entry point (`python -m kykloi.cli`)
     │   ├── main.py             # CLI parser and unified subcommand router
     │   ├── server.py           # Threaded HTTP preview server and range handler
     │   └── tui.py              # Interactive console control plane (TUI)
@@ -83,7 +84,7 @@ kykloi/
 
 ## 3. Vault Invariants & Conventions
 
-* **Low-Mutation Archival Standard**: Kykloi never modifies the internal text of user Markdown files with the sole exception of internal link healing to prevent maintenance nightmares when re-organizing personal repositories.
+* **Low-Mutation Archival Standard**: Kykloi never modifies the internal text of user Markdown files with the sole exception of internal link healing to prevent broken references when renaming notes.
 * **Deterministic File Stem Slugs**: `YYYYMMDDHHMMSS-kebab-case-title.ext`
   * Leading 14-digit UTC/local timestamp prefix.
   * Hyphen-separated lowercase alphanumeric stem.
@@ -123,7 +124,7 @@ kykloi/
 
 ### 4.1 System Requirements
 
-1. **Python**: Version `>= 3.10` (tested through `3.15`).
+1. **Python**: Version `>= 3.10` (tested through `3.14`).
 2. **Pandoc**: Version `>= 3.0` (compiled against pandoc AST v1.23+).
 
 ### 4.2 Runtime Resolution Hierarchy
@@ -131,7 +132,7 @@ kykloi/
 When launched via `launch.sh` or `launch.bat`:
 
 1. **Host Probing**: Probes system `$PATH` and standard system trees (`/opt/homebrew`, `/usr/local`, `%LOCALAPPDATA%`, `py -3`). If a compatible Python is found, it is executed directly.
-2. **Portable Fallback**: If no compatible host runtime exists, the launcher extracts a pre-packaged portable standalone Python archive from `src/kykloi/tools/archives/` into an executable runtime cache.
+2. **Portable Fallback**: If no compatible host runtime exists (or `--force-fallback` is passed), the launcher extracts a pre-packaged portable standalone Python archive from `src/kykloi/tools/archives/` into an executable runtime cache.
 3. **Execution Partition Resolution**: Probes target directories in order to bypass `noexec` mounts:
    * `$KYKLOI_RUNTIME_DIR` (explicit user override)
    * `${XDG_CACHE_HOME:-~/.cache}/kykloi` (POSIX) or `%TEMP%\kykloi_runtime_*` (Windows)
@@ -144,11 +145,11 @@ When launched via `launch.sh` or `launch.bat`:
 
 ## 5. Interactive Control Plane (CLI / TUI)
 
-Invoking `./launch.sh`, `launch.bat`, `kykloi`, or `python3 -m kykloi` without action flags starts an embedded background HTTP server and displays the interactive control plane:
+Invoking `./launch.sh`, `launch.bat`, `kykloi`, or `python3 -m kykloi` in an interactive terminal (TTY) without a subcommand starts the background preview HTTP server and displays the interactive control plane:
 
 ```text
 ============================== KYKLOI - MAIN ==============================
-  Status:     Vault: Ready (http://127.0.0.1:8000)
+  Status:     Vault: Ready (http://127.0.0.1:8000/)
   Passphrase: [Set]
   Ledger:     [Indexed (X notes, Y assets)]
   Crypto:     [OpenSSL (C-ABI libcrypto.so.3)]
@@ -206,7 +207,7 @@ Invoking `./launch.sh`, `launch.bat`, `kykloi`, or `python3 -m kykloi` without a
 
 ## 6. Command-Line Invocation Reference
 
-Kykloi exposes a unified CLI architecture accessible directly via the `kykloi` executable command, `python3 -m kykloi`, or through root shell wrappers (`./launch.sh`, `launch.bat`).
+Kykloi exposes a unified CLI architecture accessible directly via the `kykloi` executable command, `python3 -m kykloi`, `python3 -m kykloi.cli`, or through root shell wrappers (`./launch.sh`, `launch.bat`).
 
 ### 6.1 Root Launchers (`launch.sh` / `launch.bat`)
 
@@ -226,13 +227,32 @@ launch.bat [LAUNCHER_FLAGS] [PASSTHROUGH_ARGS...]
 
 ---
 
-### 6.2 Canonical Unified CLI Commands
+### 6.2 Top-Level Flags & Interactive Mode
 
-The primary CLI entry point uses the standard subcommand pattern: `kykloi <command> [OPTIONS]`.
+When invoked without a subcommand:
+
+```sh
+kykloi [OPTIONS]
+```
+
+* **Interactive TTY Mode**: If connected to an interactive terminal, launches the background static preview server and enters the interactive TUI menu loop. Supports `--host`, `--port`, `--password`, `--src`, `--dst`, `--db-path`, `--log-file`, `--verbose`, and `--pipeline`.
+* **Non-Interactive Mode**: If run non-interactively (e.g., scripted or redirected stdin without a subcommand), prints usage help and exits with status `0`.
+* **Top-Level Discovery & Action Flags**:
+  * `--list-pipelines`: Lists all discovered and registered publishing pipelines (e.g., `html`) and exits.
+  * `--fetch-host`: Downloads offline toolchain archives (Python + Pandoc) for the host architecture and exits.
+  * `--fetch-all`: Downloads the complete multi-platform offline toolchain archives (~330 MB) and exits.
+  * `--fetch-force`: Forces re-download of toolchain archives even if checksums match.
+  * `--pipeline STR`: Target publishing pipeline slug or `all` (default: `html`).
+
+---
+
+### 6.3 Canonical Subcommands
+
+Kykloi follows the standard subcommand pattern: `kykloi <command> [OPTIONS]`.
 
 #### 1. `kykloi build`
 
-Compiles static site distributions through publication pipelines (e.g. `html`).
+Compiles static site distributions through publishing pipelines.
 
 ```sh
 kykloi build [OPTIONS]
@@ -259,7 +279,7 @@ kykloi serve [OPTIONS]
 ```
 
 * `--host STR`: Bind interface address (default: `127.0.0.1`).
-* `--port INT`: Starting base TCP port (default: `8000`). Automatically increments if occupied.
+* `--port INT`: Starting base TCP port (default: `8000`). Automatically increments if occupied (up to 15 attempts, through `8014`).
 * `--dist PATH` / `--dst PATH`: Distribution output directory to serve (default: `dist/`).
 * `--verbose`: Enables granular debug telemetry.
 * `--log-file PATH`: Destination path for persistent diagnostic logs.
@@ -274,17 +294,17 @@ kykloi audit [OPTIONS]
 
 * `--src PATH`: Source content vault directory (default: `content/`).
 * `--db-path PATH`: Target SQLite ledger path (default: `src/kykloi/normalize/vault-index.db`).
-* Returns exit code `0` on clean vault, `1` when diagnostics or boundary issues are detected.
+* Returns exit code `0` on clean vault, `1` when un-normalized filenames, broken links, or boundary issues are detected.
 
 #### 4. `kykloi normalize`
 
-Calculates and applies deterministic filename stem normalizations (`YYYYMMDDHHMMSS-slug`) and updates link graphs.
+Calculates and applies deterministic filename stem normalizations (`YYYYMMDDHHMMSS-slug`) and updates link graphs in-place.
 
 ```sh
 kykloi normalize [OPTIONS]
 ```
 
-* `--auto` / `--auto-apply`: Automatically applies calculated disk renames without interactive confirmation prompts.
+* `--auto`: Automatically applies calculated disk renames without interactive confirmation prompts.
 * `--src PATH`: Source content vault directory (default: `content/`).
 * `--db-path PATH`: Target SQLite ledger path (default: `src/kykloi/normalize/vault-index.db`).
 
@@ -301,8 +321,8 @@ kykloi test [TARGET] [OPTIONS]
 * `--integration`: Runs subsystem integration tests.
 * `--field`: Runs end-to-end operational field test diagnostics suite in an isolated sandbox.
 * `--all`: Runs all modular test suites (unit + integration).
-* `--clean`: Automatically cleans ephemeral test sandboxes after field testing.
-* `-k PATTERN` / `--pattern PATTERN`: Test file pattern to match (default: `test*.py`).
+* `--clean`: Automatically cleans ephemeral test sandboxes when running field tests.
+* `-k PATTERN` / `--pattern PATTERN`: Test file pattern to match for modular tests (default: `test*.py`).
 * `-q` / `--quiet`: Minimal test output.
 * `-v` / `--verbose`: Verbose test output.
 
@@ -314,8 +334,8 @@ Creates a deterministic, hardened ZIP archive of `content/` with a companion SHA
 kykloi backup [OPTIONS]
 ```
 
-* `--dest DIR` / `--backup-dest DIR`: Target destination directory for backup archive (default: `backups/`).
-* `--name STR` / `--backup-name STR`: Explicit filename for archive (default: `kykloi-backup-content-YYYYMMDDTHHMMSSZ.zip`).
+* `--dest PATH`: Target destination directory for backup archive (default: `backups/`).
+* `--name STR`: Explicit filename for archive (default: `kykloi-backup-content-YYYYMMDDTHHMMSSZ.zip`).
 * `--prune-old`: Purges older backup archives and sidecars in target destination after creating new backup.
 * `--src PATH`: Overrides source content directory (default: `content/`).
 
@@ -329,7 +349,7 @@ kykloi purge
 
 #### 8. `kykloi info`
 
-Displays active cryptographic acceleration engine (OpenSSL, CommonCrypto, CNG, or Pure-Python) and environment diagnostics.
+Displays active cryptographic acceleration engine (OpenSSL, CommonCrypto, CNG, or Pure-Python), execution mode, and active interpreter diagnostics.
 
 ```sh
 kykloi info
@@ -343,10 +363,11 @@ Inspects or updates vault identity metadata in `config.json`.
 kykloi config [OPTIONS]
 ```
 
+* Calling with no arguments displays the active identity configuration (`Title`, `Brand`, `Title Prefix`).
 * `--title STR`: Updates `vault_title` in configuration.
 * `--brand STR`: Updates `brand_text` (monogram/header label) in configuration.
 * `--prefix STR`: Updates `title_prefix` for browser document tabs in configuration.
-* `--config-path PATH`: Overrides JSON configuration path.
+* `--config-path PATH`: Overrides JSON configuration path (default: `src/kykloi/config.json`).
 
 #### 10. `kykloi new`
 
@@ -360,9 +381,9 @@ kykloi new [OPTIONS]
 
 ---
 
-### 6.3 Offline Toolchain Utilities
+### 6.4 Offline Toolchain Utilities
 
-Toolchain management tools are accessible via top-level flags or direct module execution:
+Toolchain management tools are accessible via top-level CLI flags or direct module execution:
 
 ```sh
 # Fetch toolchain archives for current host OS/architecture:
@@ -370,13 +391,15 @@ kykloi --fetch-host
 # or:
 python3 -m kykloi.tools.fetch_tools --host-only
 
-# Fetch full multi-platform offline toolchain archives:
+# Fetch full multi-platform offline toolchain archives (~330 MB):
 kykloi --fetch-all
 # or:
 python3 -m kykloi.tools.fetch_tools
 
 # Force re-download even if checksums match:
-kykloi --fetch-force
+kykloi --fetch-all --fetch-force
+# or:
+python3 -m kykloi.tools.fetch_tools --force
 
 # Verify checksums of physical archives against manifest:
 python3 -m kykloi.tools.verify_manifest [--manifest PATH] [--archives PATH] [--update]
@@ -388,18 +411,17 @@ python3 -m kykloi.tools.verify_manifest [--manifest PATH] [--archives PATH] [--u
 
 | Variable | Type | Description | Default |
 | :--- | :--- | :--- | :--- |
+| `KYKLOI_WORKSPACE` | Path | Explicit workspace root directory override (evaluated before searching for `pyproject.toml` or `content/`). | Auto-detected |
 | `KYKLOI_ENCRYPT_KEY` | String | Passphrase for encrypting and decrypting `/secure/` vault notes. | `None` |
 | `KYKLOI_FORCE_FALLBACK` | `1` / `0` | If `1`, bypasses host Python/Pandoc probing and forces portable runtime extraction. | `0` |
 | `KYKLOI_RUNTIME_DIR` | Path | Explicit directory for extracting portable toolchain runtimes (bypasses `noexec` mounts). | OS cache / temp |
-| `KYKLOI_LIBC` | `gnu` / `musl` | Overrides Linux libc auto-detection for portable toolchain selection. | Auto-detected |
+| `KYKLOI_LIBC` | `gnu` / `musl` | Overrides Linux libc auto-detection for portable toolchain selection in `launch.sh`. | Auto-detected |
 | `KYKLOI_CRYPTO_ENGINE` | `pure` | If set to `pure`, forces pure-Python AES-GCM engine, bypassing hardware C-ABI libraries. | Auto-selected |
-| `KYKLOI_CONTENT_DIR` | Path | Overrides source directory for notes and media. | `<repo>/content` |
-| `KYKLOI_DIST_DIR` | Path | Overrides output directory for static site compilation. | `<repo>/dist` |
-| `KYKLOI_DB_PATH` | Path | Overrides path to SQLite ledger database. | `<repo>/src/kykloi/normalize/vault-index.db` |
-| `KYKLOI_CONFIG_PATH` | Path | Overrides path to vault identity configuration file. | `<repo>/src/kykloi/config.json` |
 | `KYKLOI_LOG_MAX_BYTES` | Integer | Maximum byte threshold before rotating log files. | `5242880` (5 MB) |
 | `REQ_MAJ` | Integer | Minimum required Python major version evaluated by launcher scripts. | `3` |
 | `REQ_MIN` | Integer | Minimum required Python minor version evaluated by launcher scripts. | `10` |
+
+*Note: Directory overrides for content vault, distribution output, database ledger, and configuration are passed via CLI flags (`--src`, `--dst`, `--db-path`, `--config-path`).*
 
 ---
 
@@ -431,7 +453,7 @@ python3 -m kykloi.tools.verify_manifest [--manifest PATH] [--archives PATH] [--u
 ## 9. Embedded HTTP Server Specifications
 
 * **Daemon Implementation**: Threaded HTTP server based on `http.server.BaseHTTPRequestHandler` and `socketserver.ThreadingMixIn`.
-* **Default Socket Binding**: `127.0.0.1:8000` (iterates up to port `8015` on collision).
+* **Default Socket Binding**: `127.0.0.1:8000` (iterates up to 15 ports on collision, through `8014`).
 * **RFC 7233 Byte-Range Compliance**: Supports `Range: bytes=start-end` requests for streaming media and partial chunk fetching of `search.db` and WebAssembly binaries.
 * **MIME Mapping**:
   * `.wasm` -> `application/wasm`
@@ -439,6 +461,8 @@ python3 -m kykloi.tools.verify_manifest [--manifest PATH] [--archives PATH] [--u
   * `.webmanifest` -> `application/manifest+json`
   * `.enc` -> `application/octet-stream`
   * `.svg` -> `image/svg+xml`
+  * `.css` -> `text/css`
+  * `.js` -> `application/javascript`
 * **Compilation Lock Concurrency**: Emits HTTP `503 Service Unavailable` with `Retry-After: 1` if a client requests assets while a compilation process is active.
 
 ---
@@ -449,19 +473,28 @@ Kykloi includes an end-to-end field testing suite exercising all components in a
 
 ```sh
 # Run field test suite:
+kykloi test field
+# or:
 kykloi test --field
-# or legacy flag:
-kykloi --test
 
 # Run field test suite and clean ephemeral artifacts:
+kykloi test field --clean
+# or:
 kykloi test --field --clean
-# or legacy flag:
-kykloi --clean-test
 
 # Run modular unit tests:
+kykloi test unit
+# or:
 kykloi test --unit
 
-# Run all test suites:
+# Run subsystem integration tests:
+kykloi test integration
+# or:
+kykloi test --integration
+
+# Run all modular test suites (unit + integration):
+kykloi test all
+# or:
 kykloi test --all
 ```
 
