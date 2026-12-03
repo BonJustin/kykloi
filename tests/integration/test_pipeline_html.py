@@ -33,13 +33,11 @@ def _ensure_operational_pandoc(bin_dir: Path) -> str:
 
     # Provide a standard-library compliant Pandoc wrapper for environments without Pandoc binary
     bin_dir.mkdir(parents=True, exist_ok=True)
-    shim_path = bin_dir / ("pandoc.bat" if sys.platform == "win32" else "pandoc")
-    shim_script = (
-        f"#!{sys.executable}\n"
+    shim_py = (
         "import sys\n"
         "args = sys.argv[1:]\n"
         'if "--version" in args:\n'
-        '    print("pandoc 3.1.11\\nFeatures: +server +lua")\n'
+        '    print("pandoc 3.14\\nFeatures: +server +lua")\n'
         "    sys.exit(0)\n"
         "out_file = None\n"
         "for idx, arg in enumerate(args):\n"
@@ -56,8 +54,18 @@ def _ensure_operational_pandoc(bin_dir: Path) -> str:
         '    print("<div><p>Compiled Body HTML</p></div>")\n'
         "sys.exit(0)\n"
     )
-    shim_path.write_text(shim_script, encoding="utf-8")
-    shim_path.chmod(0o755)
+
+    if sys.platform == "win32":
+        py_path = bin_dir / "pandoc_shim.py"
+        py_path.write_text(shim_py, encoding="utf-8")
+        shim_path = bin_dir / "pandoc.bat"
+        bat_script = f'@echo off\n"{sys.executable}" "%~dp0pandoc_shim.py" %*\n'
+        shim_path.write_text(bat_script, encoding="utf-8")
+    else:
+        shim_path = bin_dir / "pandoc"
+        shim_path.write_text(f"#!{sys.executable}\n" + shim_py, encoding="utf-8")
+        shim_path.chmod(0o755)
+
     return str(shim_path.resolve())
 
 

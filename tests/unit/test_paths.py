@@ -39,7 +39,14 @@ class TestPaths(unittest.TestCase):
 
             with (
                 patch("kykloi.paths.Path.home", return_value=Path(tmp_dir)),
-                patch.dict("os.environ", {"XDG_CACHE_HOME": tmp_dir}),
+                patch.dict(
+                    "os.environ",
+                    {
+                        "XDG_CACHE_HOME": tmp_dir,
+                        "TEMP": tmp_dir,
+                        "LOCALAPPDATA": tmp_dir,
+                    },
+                ),
             ):
                 purged = purge_ephemeral_runtimes()
                 self.assertIn(str(test_cache), purged)

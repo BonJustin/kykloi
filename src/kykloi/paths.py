@@ -54,8 +54,7 @@ def purge_ephemeral_runtimes() -> list[str]:
         temp_dir = Path(
             os.environ.get("TEMP", os.environ.get("LOCALAPPDATA", "C:\\Temp"))
         )
-        candidates.extend(temp_dir.glob("kykloi_runtime_*"))
-        candidates.extend(temp_dir.glob("kykloi_pandoc_*"))
+        candidates.extend(temp_dir.glob("kykloi*"))
     else:
         for base in [
             Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kykloi",

@@ -15,7 +15,7 @@ from kykloi.core.logger import get_logger
 from kykloi.paths import TOOLS_DIR
 from kykloi.storage.scanner import compute_file_sha256 as compute_file_hash
 
-MIN_PANDOC_VERSION = (3, 0)
+MIN_PANDOC_VERSION = (3, 11)
 
 
 def probe_pandoc_version(executable: str | Path) -> tuple[int, ...] | None:

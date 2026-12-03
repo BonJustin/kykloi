@@ -124,15 +124,21 @@ class TestLoggerSubsystem(unittest.TestCase):
     def test_setup_logging_and_get_logger(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             log_file = Path(tmp_dir) / "kykloi.log"
-            logger = setup_logging(
-                subsystem="unit_test",
-                verbose=True,
-                log_file=log_file,
-                enable_console=False,
-            )
-            self.assertEqual(logger.name, "kykloi.unit_test")
-            child = get_logger("child")
-            self.assertEqual(child.name, "kykloi.child")
+            try:
+                logger = setup_logging(
+                    subsystem="unit_test",
+                    verbose=True,
+                    log_file=log_file,
+                    enable_console=False,
+                )
+                self.assertEqual(logger.name, "kykloi.unit_test")
+                child = get_logger("child")
+                self.assertEqual(child.name, "kykloi.child")
+            finally:
+                root_logger = logging.getLogger("kykloi")
+                for handler in list(root_logger.handlers):
+                    handler.close()
+                    root_logger.removeHandler(handler)
 
 
 if __name__ == "__main__":

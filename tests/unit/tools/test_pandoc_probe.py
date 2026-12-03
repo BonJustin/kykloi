@@ -96,16 +96,18 @@ class TestPandocProbe(unittest.TestCase):
 
     def test_min_pandoc_version_check(self):
         """Verifies semantic version comparison against the minimum supported Pandoc version."""
-        self.assertEqual(MIN_PANDOC_VERSION, (3, 0))
+        self.assertEqual(MIN_PANDOC_VERSION, (3, 11))
 
-        # Valid versions >= (3, 0)
+        # Valid versions >= (3, 11)
         target_min = cast(tuple[int, ...], MIN_PANDOC_VERSION)
-        self.assertTrue(cast(tuple[int, ...], (3, 1, 11)) >= target_min)
-        self.assertTrue(cast(tuple[int, ...], (3, 0, 0)) >= target_min)
-        self.assertTrue(cast(tuple[int, ...], (3, 0)) >= target_min)
+        self.assertTrue(cast(tuple[int, ...], (3, 11)) >= target_min)
+        self.assertTrue(cast(tuple[int, ...], (3, 14)) >= target_min)
         self.assertTrue(cast(tuple[int, ...], (4, 0, 0)) >= target_min)
 
-        # Incompatible versions < (3, 0)
+        # Incompatible versions < (3, 11)
+        self.assertTrue(cast(tuple[int, ...], (3, 10)) < target_min)
+        self.assertTrue(cast(tuple[int, ...], (3, 0, 0)) < target_min)
+        self.assertTrue(cast(tuple[int, ...], (3, 0)) < target_min)
         self.assertTrue(cast(tuple[int, ...], (2, 19)) < target_min)
         self.assertTrue(cast(tuple[int, ...], (2, 19, 2)) < target_min)
         self.assertTrue(cast(tuple[int, ...], (2, 9)) < target_min)
