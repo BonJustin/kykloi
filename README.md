@@ -125,7 +125,7 @@ kykloi/
 ### 4.1 System Requirements
 
 1. **Python**: Version `>= 3.10` (tested through `3.14`).
-2. **Pandoc**: Version `>= 3.0` (compiled against pandoc AST v1.23+).
+2. **Pandoc**: Version `>= 3.1.11` (compiled against pandoc AST v1.23+).
 
 ### 4.2 Runtime Resolution Hierarchy
 
