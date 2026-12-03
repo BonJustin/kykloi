@@ -38,7 +38,6 @@ def create_vault_backup(
     logger = get_logger("backup")
 
     content_dir = content_dir.resolve()
-    output_dir = output_dir.resolve()
 
     if not content_dir.is_dir():
         raise FileNotFoundError(f"Content directory does not exist: {content_dir}")
@@ -179,7 +178,6 @@ def find_previous_backups(
     Discovers previous Kykloi backup archives and hash sidecars in the destination directory,
     excluding any newly generated files.
     """
-    output_dir = output_dir.resolve()
     if not output_dir.is_dir():
         return []
 
