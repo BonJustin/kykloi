@@ -230,7 +230,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const ALLOWED_TAGS = new Set([
         "P", "DIV", "SPAN", "H1", "H2", "H3", "H4", "H5", "H6",
         "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "EM", "STRONG",
-        "DEL", "INS", "MARK", "HR", "SUP", "SUB", "TABLE", "THEAD",
+        "DEL", "INS", "MARK", "HR", "BR", "SUP", "SUB", "TABLE", "THEAD",
         "TBODY", "TR", "TH", "TD", "A", "IMG", "FIGURE", "FIGCAPTION",
         "DL", "DT", "DD", "DETAILS", "SUMMARY", "SECTION", "HEADER", "FOOTER",
         "NAV", "ASIDE", "KBD", "S", "U", "ABBR", "CITE", "TIME", "VAR", "SAMP"
