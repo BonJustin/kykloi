@@ -109,6 +109,22 @@ li > p:last-child {
     margin-bottom: 0;
 }
 
+.line-block {
+    margin-bottom: var(--pico-typography-spacing-vertical);
+}
+
+.line-block > .line-block:last-child {
+    margin-bottom: 0;
+}
+
+li > .line-block {
+    margin-bottom: calc(var(--pico-typography-spacing-vertical) * 0.25);
+}
+
+li > .line-block:last-child {
+    margin-bottom: 0;
+}
+
 header.site_header {
     padding-inline: var(--pico-spacing);
 }
