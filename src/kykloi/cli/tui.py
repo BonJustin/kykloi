@@ -350,12 +350,10 @@ def display_vault_status_summary() -> None:
             "Generated" if log_path.is_file() else "None (No audit recorded)"
         )
 
-        print(
-            f"\n{COLOR_SUB}====================== VAULT STATUS SUMMARY ======================{RESET}"
-        )
+        print("\n====================== VAULT STATUS SUMMARY ======================")
         print(f"  {DIM}Content Root:{RESET}    {CONTENT_DIR}")
         print(f"  {DIM}SQLite Ledger:{RESET}   {NORM_DB_PATH}")
-        print(f"  {COLOR_SUB}{'-' * 66}{RESET}")
+        print(f"  {'-' * 66}")
         print(
             f"  {DIM}Archival Notes:{RESET}  {len(notes)} ({len(secure_notes)} encrypted in /secure/)"
         )
@@ -366,11 +364,9 @@ def display_vault_status_summary() -> None:
         print(f"  {DIM}Indexed Links:{RESET}   {len(links)} cross-references")
         print(f"  {DIM}Frontmatter:{RESET}     {len(docs_meta)} documents parsed")
         print(f"  {DIM}HTML Artifacts:{RESET}  {len(artifacts)} cached in ledger")
-        print(f"  {COLOR_SUB}{'-' * 66}{RESET}")
+        print(f"  {'-' * 66}")
         print(f"  {DIM}Health Audit:{RESET}    {broken_status}")
-        print(
-            f"{COLOR_SUB}=================================================================={RESET}\n"
-        )
+        print("==================================================================\n")
     except Exception as exc:
         print(f"\n[!] Failed to inspect vault ledger: {exc}\n")
 
