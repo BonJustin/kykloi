@@ -223,49 +223,11 @@ document.addEventListener("DOMContentLoaded", () => {
       passwordInput.disabled = true;
     }
 
-    function sanitizeDecryptedHtml(untrustedHtml) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(untrustedHtml, "text/html");
+    try {
+      const html = await decryptEnvelope(password, rawPayload);
 
-      const ALLOWED_TAGS = new Set([
-        "P", "DIV", "SPAN", "H1", "H2", "H3", "H4", "H5", "H6",
-        "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "EM", "STRONG",
-        "DEL", "INS", "MARK", "HR", "BR", "SUP", "SUB", "TABLE", "THEAD",
-        "TBODY", "TR", "TH", "TD", "A", "IMG", "FIGURE", "FIGCAPTION",
-        "DL", "DT", "DD", "DETAILS", "SUMMARY", "SECTION", "HEADER", "FOOTER",
-        "NAV", "ASIDE", "KBD", "S", "U", "ABBR", "CITE", "TIME", "VAR", "SAMP"
-      ]);
-
-      const ALLOWED_ATTRS = new Set([
-        "class", "id", "href", "src", "alt", "title",
-        "data-encrypted-media", "data-relative-root", "role",
-        "colspan", "rowspan", "aria-label", "aria-hidden"
-      ]);
-
-      doc.body.querySelectorAll("*").forEach((el) => {
-        if (!ALLOWED_TAGS.has(el.tagName)) {
-          el.remove();
-          return;
-        }
-        for (let i = el.attributes.length - 1; i >= 0; i--) {
-          const attr = el.attributes[i];
-          const name = attr.name.toLowerCase();
-          const val = attr.value.trim().toLowerCase();
-
-          if (!ALLOWED_ATTRS.has(name) ||
-              ((name === "href" || name === "src") && val.startsWith("javascript:"))) {
-            el.removeAttribute(attr.name);
-          }
-        }
-      });
-      return doc.body.innerHTML;
-    }
-
-      try {
-        const html = await decryptEnvelope(password, rawPayload);
-
-        contentContainer.innerHTML = sanitizeDecryptedHtml(html);
-        contentContainer.style.display = "block";
+      contentContainer.innerHTML = html;
+      contentContainer.style.display = "block";
 
       payloadEl.textContent = "";
       if (lockContainer) {

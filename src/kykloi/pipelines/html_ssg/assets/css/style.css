@@ -98,6 +98,19 @@ main ul ul ul ul li {
     list-style-type: circle;
 }
 
+main ul.task-list {
+    list-style-type: none;
+    padding-inline-start: 0;
+}
+
+main ul.task-list li {
+    list-style-type: none;
+}
+
+main ul.task-list li > ul.task-list {
+    padding-inline-start: 1.25rem;
+}
+
 dl dd {
     margin-bottom: calc(var(--pico-typography-spacing-vertical) * 0.5);
 }
