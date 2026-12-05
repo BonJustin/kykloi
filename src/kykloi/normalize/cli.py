@@ -33,6 +33,7 @@ from kykloi.storage.db import DocMetadataRecord, FileRecord, VaultDB
 from kykloi.storage.scanner import (
     MARKDOWN_EXTENSIONS,
     VaultScanResult,
+    is_junk_path,
     scan_vault,
 )
 
@@ -465,6 +466,29 @@ def print_audit_report(
         )
 
 
+def _find_canonical_collision(
+    content_root: Path, target_canonical: str
+) -> Optional[Path]:
+    """Finds an existing markdown file in content_root matching the target canonical filename."""
+    if not content_root.is_dir():
+        return None
+    for root, dirs, files in os.walk(content_root):
+        root_path = Path(root)
+        if is_junk_path(root_path, content_root):
+            dirs.clear()
+            continue
+        for f in files:
+            file_p = root_path / f
+            if is_junk_path(file_p, content_root):
+                continue
+            ext = file_p.suffix.lower()
+            if ext in MARKDOWN_EXTENSIONS:
+                c_name = f"{slugify_stem(file_p.stem)}{ext}"
+                if c_name == target_canonical:
+                    return file_p
+    return None
+
+
 def scaffold_new_document(content_root: Path) -> Path | None:
     """Interactive wizard for generating archival notes with valid slugs and frontmatter."""
     print(f"\n{BOLD}{CYAN}=== Create New Archival Document ==={RESET}")
@@ -484,24 +508,71 @@ def scaffold_new_document(content_root: Path) -> Path | None:
         )
         is_secure = is_secure_input in ("y", "yes")
 
-        date_stamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-        slug_title = slugify_stem(title)
-        filename = f"{date_stamp}-{slug_title}.md"
-
         target_dir = content_root
         if is_secure:
             target_dir = target_dir / "secure"
         if sub_dir:
             target_dir = target_dir / sub_dir
 
+        while True:
+            slug_title = slugify_stem(title)
+            now = datetime.datetime.now()
+            now_iso = now.strftime("%Y-%m-%dT%H:%M:%S")
+
+            print(f'Current system time is: "{now_iso}"')
+            prefix_choice = (
+                input(f"{BOLD}Use current time as the filename prefix? (y/N): {RESET}")
+                .strip()
+                .lower()
+            )
+            use_prefix = prefix_choice in ("y", "yes")
+
+            if use_prefix:
+                date_stamp = now.strftime("%Y%m%d%H%M%S")
+                filename = f"{date_stamp}-{slug_title}.md"
+            else:
+                filename = f"{slug_title}.md"
+
+            file_path = target_dir / filename
+
+            # Collision detection
+            collision_reason: str | None = None
+            if file_path.exists():
+                try:
+                    rel_p = file_path.relative_to(content_root)
+                except ValueError:
+                    rel_p = file_path
+                collision_reason = f"File '{rel_p}' already exists on disk."
+            elif not use_prefix and content_root.is_dir():
+                target_canonical = f"{slug_title}.md"
+                colliding_path = _find_canonical_collision(
+                    content_root, target_canonical
+                )
+                if colliding_path is not None:
+                    try:
+                        colliding_rel = colliding_path.relative_to(content_root)
+                    except ValueError:
+                        colliding_rel = colliding_path
+                    collision_reason = f"Canonical stem collision with existing note: '{colliding_rel}'."
+
+            if collision_reason:
+                print(f"{RED}Error: {collision_reason}{RESET}")
+                print(
+                    f"{YELLOW}A unique filename is required. Please choose a different title or opt into the timestamp prefix.{RESET}\n"
+                )
+                title = input(
+                    f"{BOLD}New Document Title (or press Enter to cancel): {RESET}"
+                ).strip()
+                if not title:
+                    print(f"{YELLOW}Operation cancelled.{RESET}")
+                    return None
+                continue
+
+            break
+
         target_dir.mkdir(parents=True, exist_ok=True)
-        file_path = target_dir / filename
 
-        if file_path.exists():
-            print(f"{RED}Error: File '{file_path}' already exists.{RESET}")
-            return None
-
-        today_edtf = datetime.date.today().isoformat()
+        today_edtf = now.date().isoformat()
         frontmatter = f"""---
 title: "{title}"
 date_edtf: "{today_edtf}"
