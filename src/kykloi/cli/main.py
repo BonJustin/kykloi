@@ -9,7 +9,6 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Optional
 
 from kykloi.backup import (
     create_vault_backup,
@@ -463,7 +462,7 @@ def create_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: Optional[list[str]] = None) -> None:
+def main(argv: list[str] | None = None) -> None:
     """Main CLI entry point."""
     args_list = list(sys.argv[1:] if argv is None else argv)
 

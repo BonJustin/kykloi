@@ -10,7 +10,6 @@ import os
 import sys
 import webbrowser
 from pathlib import Path
-from typing import Optional
 
 from kykloi.backup import run_interactive_backup
 from kykloi.cli.server import set_compiling_state
@@ -67,40 +66,24 @@ def vault_has_secure_content(content_dir: Path = CONTENT_DIR) -> bool:
 
 
 def ensure_build_prerequisites(
-    session_password: Optional[str],
+    session_password: str | None,
     content_dir: Path = CONTENT_DIR,
     db_path: Path = NORM_DB_PATH,
-) -> tuple[bool, Optional[str]]:
+) -> tuple[bool, str | None]:
     """
     Verifies that ledger normalization and security credentials are satisfied before compilation.
     Returns (can_proceed, effective_passphrase).
     """
     logger = get_logger("launcher")
 
-    # 1. Run audit recipe first
-    code, norm_plan, broken_links = run_audit(content_dir, db_path)
+    # 1. Auto-apply normalization and in-place link healing
+    norm_code = run_normalization_pipeline(content_dir, db_path, auto_apply=True)
+    if norm_code != 0:
+        logger.error("Normalization and link healing failed. Build halted.")
+        return False, session_password
 
-    # 2. If un-normalized filenames exist, prompt user to normalize them
-    if norm_plan.has_changes:
-        logger.warning("Un-normalized filenames detected.")
-        try:
-            ans = input("Normalize filenames on disk now? [Y/n]: ").strip().lower()
-        except (KeyboardInterrupt, EOFError):
-            print()
-            return False, session_password
-
-        if ans in ("", "y", "yes"):
-            norm_code = run_normalization_pipeline(
-                content_dir, db_path, auto_apply=True
-            )
-            if norm_code != 0:
-                logger.error("Normalization failed. Build halted.")
-                return False, session_password
-        else:
-            logger.error(
-                "Compilation halted: Un-normalized filenames must be reconciled."
-            )
-            return False, session_password
+    # 2. Run post-healing audit to check for genuine dead links or boundary violations
+    _code, _norm_plan, broken_links = run_audit(content_dir, db_path)
 
     # 3. If broken links exist, notify and prompt user
     if broken_links:
@@ -138,15 +121,15 @@ def ensure_build_prerequisites(
 
 def execute_build(
     clean: bool = False,
-    passphrase: Optional[str] = None,
-    log_file: Optional[str] = None,
+    passphrase: str | None = None,
+    log_file: str | None = None,
     pipeline_name: str = "html",
     dry_run: bool = False,
-    src: Optional[Path] = None,
-    dst: Optional[Path] = None,
-    db_path: Optional[Path] = None,
-    config_path: Optional[Path] = None,
-    workers: Optional[int] = None,
+    src: Path | None = None,
+    dst: Path | None = None,
+    db_path: Path | None = None,
+    config_path: Path | None = None,
+    workers: int | None = None,
     verbose: bool = False,
 ) -> int:
     """
@@ -375,7 +358,7 @@ def print_menu_header(
     title: str,
     is_main: bool,
     vault_url: str,
-    session_password: Optional[str],
+    session_password: str | None,
     width: int = 74,
 ) -> None:
     """Renders consistent, colorized telemetry banner across main and submenus."""
@@ -407,9 +390,9 @@ def print_option(key: str, label: str) -> None:
 
 def menu_vault_content(
     vault_url: str,
-    session_password: Optional[str],
-    log_file: Optional[str] = None,
-) -> Optional[str]:
+    session_password: str | None,
+    log_file: str | None = None,
+) -> str | None:
     """Submenu 1: Vault & Content Management."""
     logger = get_logger("menu")
 
@@ -462,9 +445,9 @@ def menu_vault_content(
 
 def menu_backups(
     vault_url: str,
-    session_password: Optional[str],
-    log_file: Optional[str] = None,
-) -> Optional[str]:
+    session_password: str | None,
+    log_file: str | None = None,
+) -> str | None:
     """Submenu 2: Vault Backups & Storage."""
     logger = get_logger("menu")
 
@@ -514,9 +497,9 @@ def menu_backups(
 
 def menu_security(
     vault_url: str,
-    session_password: Optional[str],
-    log_file: Optional[str] = None,
-) -> Optional[str]:
+    session_password: str | None,
+    log_file: str | None = None,
+) -> str | None:
     """Submenu 3: Security & Cryptography."""
     logger = get_logger("menu")
 
@@ -570,9 +553,9 @@ def menu_security(
 
 def menu_toolchain(
     vault_url: str,
-    session_password: Optional[str],
-    log_file: Optional[str] = None,
-) -> Optional[str]:
+    session_password: str | None,
+    log_file: str | None = None,
+) -> str | None:
     """Submenu 4: Toolchain & Diagnostics."""
     logger = get_logger("menu")
 
@@ -658,9 +641,9 @@ def menu_toolchain(
 
 def menu_website(
     vault_url: str,
-    session_password: Optional[str],
-    log_file: Optional[str] = None,
-) -> Optional[str]:
+    session_password: str | None,
+    log_file: str | None = None,
+) -> str | None:
     """Submenu 5: Static Website Generation."""
     logger = get_logger("menu")
 
@@ -742,8 +725,8 @@ def menu_website(
 
 def interactive_menu(
     vault_url: str,
-    initial_password: Optional[str],
-    log_file: Optional[str] = None,
+    initial_password: str | None,
+    log_file: str | None = None,
 ) -> None:
     """Main interactive terminal control loop for Project Kykloi."""
     session_password = initial_password

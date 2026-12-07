@@ -199,6 +199,44 @@ class TestLinkGraphAndHealing(unittest.TestCase):
             )
             self.assertEqual(updated_content, expected_content)
 
+    def test_pre_build_heals_bare_links(self):
+        """Verifies that ensure_build_prerequisites automatically normalizes and heals bare media links prior to compilation."""
+        from kykloi.cli.tui import ensure_build_prerequisites
+
+        with tempfile.TemporaryDirectory(prefix="kykloi_prebuild_test_") as tmpdir:
+            vault_root = Path(tmpdir)
+            db_path = vault_root / "test-vault.db"
+
+            # Create an asset in assets/
+            assets_dir = vault_root / "assets"
+            assets_dir.mkdir(parents=True, exist_ok=True)
+            diagram = assets_dir / "architecture-diagram.png"
+            diagram.write_bytes(b"\x89PNG\r\n\x1a\nFake PNG")
+
+            # Create a note in a subfolder with only a bare filename link
+            sub_dir = vault_root / "notes"
+            sub_dir.mkdir(parents=True, exist_ok=True)
+            note = sub_dir / "system-overview.md"
+            note.write_text(
+                "# System Overview\n\n"
+                "Architecture diagram: ![Diagram](architecture-diagram.png)\n",
+                encoding="utf-8",
+            )
+
+            # Run build prerequisites gatekeeper
+            ok, _ = ensure_build_prerequisites(
+                session_password=None,
+                content_dir=vault_root,
+                db_path=db_path,
+            )
+
+            self.assertTrue(ok)
+
+            # The markdown file should now have the healed relative path
+            updated_text = note.read_text(encoding="utf-8")
+            self.assertIn("../assets/architecture-diagram.png", updated_text)
+            self.assertNotIn("![Diagram](architecture-diagram.png)", updated_text)
+
 
 if __name__ == "__main__":
     unittest.main()

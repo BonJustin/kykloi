@@ -11,7 +11,6 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Optional
 
 from kykloi.paths import LOGS_DIR
 
@@ -43,8 +42,7 @@ class AnsiColorFormatter(logging.Formatter):
         color = self.COLORS.get(record.levelno, self.RESET)
         time_str = self.formatTime(record, "%H:%M:%S")
         name = record.name
-        if name.startswith("kykloi."):
-            name = name[7:]
+        name = name.removeprefix("kykloi.")
 
         lvl_name = f"{record.levelname:<5}"
         prefix = f"{self.DIM}[{time_str}]{self.RESET} {color}{lvl_name}{self.RESET} {self.DIM}[{name}]{self.RESET}"
@@ -159,9 +157,9 @@ class HalfPruningFileHandler(logging.FileHandler):
 def setup_logging(
     subsystem: str = "core",
     verbose: bool = False,
-    log_file: Optional[Path] = None,
+    log_file: Path | None = None,
     enable_console: bool = True,
-    max_bytes: Optional[int] = None,
+    max_bytes: int | None = None,
     prune_ratio: float = DEFAULT_PRUNE_RATIO,
 ) -> logging.Logger:
     """Configures the root Kykloi logger with console and pruning file handlers."""
@@ -228,9 +226,6 @@ __all__ = [
     "DEFAULT_MAX_BYTES",
     "DEFAULT_PRUNE_RATIO",
     "AnsiColorFormatter",
-    "PlainFileFormatter",
-    "HalfPruningFileHandler",
     "setup_logging",
-    "get_logger",
     "timed_step",
 ]

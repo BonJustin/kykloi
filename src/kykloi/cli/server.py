@@ -13,7 +13,6 @@ import socketserver
 import threading
 import urllib.parse
 from pathlib import Path
-from typing import Optional, Tuple
 
 from kykloi.core.logger import get_logger
 from kykloi.paths import DIST_DIR
@@ -113,7 +112,7 @@ class KykloiVaultHandler(http.server.BaseHTTPRequestHandler):
 
         self._serve_static_file(target_file, send_body)
 
-    def _translate_dist_path(self, clean_path: str) -> Optional[str]:
+    def _translate_dist_path(self, clean_path: str) -> str | None:
         active_dist = getattr(self, "dist_dir", DIST_DIR).resolve()
         stripped = clean_path.lstrip("/")
         target = (active_dist / stripped).resolve()
@@ -222,8 +221,8 @@ class ThreadedServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 def start_background_server(
-    host: str, start_port: int, dist_dir: Optional[Path] = None
-) -> Tuple[ThreadedServer, int, str]:
+    host: str, start_port: int, dist_dir: Path | None = None
+) -> tuple[ThreadedServer, int, str]:
     """
     Spawns an asynchronous background HTTP daemon, hunting sequentially for
     an available port across 15 candidate ports.
@@ -255,9 +254,7 @@ def start_background_server(
     )
 
 
-def run_server_foreground(
-    host: str, port: int, dist_dir: Optional[Path] = None
-) -> None:
+def run_server_foreground(host: str, port: int, dist_dir: Path | None = None) -> None:
     """Runs the preview server in the foreground until interrupted (Ctrl+C)."""
     logger = get_logger("server")
     handler_class = KykloiVaultHandler
