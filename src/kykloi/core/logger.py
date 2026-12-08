@@ -79,6 +79,22 @@ class PlainFileFormatter(logging.Formatter):
         return f"{time_str} | {lvl_name} | {name:<24} | {message}"
 
 
+class ConsoleSubsystemFilter(logging.Filter):
+    """Filters out records originating from specified subsystems from interactive console output."""
+
+    def __init__(self, excluded_subsystems: tuple[str, ...] | list[str] = ()):
+        super().__init__()
+        self.excluded = tuple(
+            name if name.startswith("kykloi.") else f"kykloi.{name}"
+            for name in excluded_subsystems
+        )
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if not self.excluded:
+            return True
+        return not record.name.startswith(self.excluded)
+
+
 class HalfPruningFileHandler(logging.FileHandler):
     """
     Append-only file handler that monitors file size and atomically purges the oldest
@@ -161,6 +177,7 @@ def setup_logging(
     enable_console: bool = True,
     max_bytes: int | None = None,
     prune_ratio: float = DEFAULT_PRUNE_RATIO,
+    console_exclude_subsystems: tuple[str, ...] | list[str] | None = None,
 ) -> logging.Logger:
     """Configures the root Kykloi logger with console and pruning file handlers."""
     root_logger = logging.getLogger("kykloi")
@@ -173,6 +190,10 @@ def setup_logging(
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setLevel(logging.DEBUG if verbose else logging.INFO)
         console_handler.setFormatter(AnsiColorFormatter())
+        if console_exclude_subsystems:
+            console_handler.addFilter(
+                ConsoleSubsystemFilter(console_exclude_subsystems)
+            )
         root_logger.addHandler(console_handler)
 
     target_log_file = log_file if log_file is not None else DEFAULT_LOG_FILE
@@ -226,6 +247,10 @@ __all__ = [
     "DEFAULT_MAX_BYTES",
     "DEFAULT_PRUNE_RATIO",
     "AnsiColorFormatter",
+    "ConsoleSubsystemFilter",
+    "PlainFileFormatter",
+    "HalfPruningFileHandler",
+    "get_logger",
     "setup_logging",
     "timed_step",
 ]

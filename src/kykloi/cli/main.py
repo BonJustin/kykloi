@@ -706,6 +706,7 @@ def main(argv: list[str] | None = None) -> None:
                 verbose=getattr(args, "verbose", False),
                 log_file=log_file_path,
                 enable_console=True,
+                console_exclude_subsystems=("server",),
             )
 
             # Ensure host Pandoc archive is staged by default

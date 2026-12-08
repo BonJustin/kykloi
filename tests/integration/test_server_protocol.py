@@ -116,6 +116,27 @@ class TestServerProtocol(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_handle_error_routed_to_logger(self):
+        """Verifies ThreadedServer.handle_error intercepts exceptions and logs instead of dumping to stderr."""
+        import io
+        from unittest.mock import MagicMock, patch
+
+        mock_req = MagicMock()
+        captured_stderr = io.StringIO()
+        with patch("sys.stderr", captured_stderr):
+            try:
+                raise ConnectionResetError("Simulated client drop")
+            except ConnectionResetError:
+                self.server.handle_error(mock_req, ("127.0.0.1", 12345))
+
+            try:
+                raise RuntimeError("Simulated unhandled server crash")
+            except RuntimeError:
+                self.server.handle_error(mock_req, ("127.0.0.1", 12345))
+
+        # Stderr must remain completely empty (no default socketserver traceback printed)
+        self.assertEqual(captured_stderr.getvalue(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

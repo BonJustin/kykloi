@@ -12,6 +12,7 @@ from pathlib import Path
 
 from kykloi.core.logger import (
     AnsiColorFormatter,
+    ConsoleSubsystemFilter,
     HalfPruningFileHandler,
     PlainFileFormatter,
     get_logger,
@@ -134,6 +135,75 @@ class TestLoggerSubsystem(unittest.TestCase):
                 self.assertEqual(logger.name, "kykloi.unit_test")
                 child = get_logger("child")
                 self.assertEqual(child.name, "kykloi.child")
+            finally:
+                root_logger = logging.getLogger("kykloi")
+                for handler in list(root_logger.handlers):
+                    handler.close()
+                    root_logger.removeHandler(handler)
+
+    def test_console_subsystem_filter(self):
+        filt = ConsoleSubsystemFilter(excluded_subsystems=("server",))
+        server_record = logging.LogRecord(
+            name="kykloi.server",
+            level=logging.ERROR,
+            pathname=__file__,
+            lineno=10,
+            msg="Server error 500",
+            args=(),
+            exc_info=None,
+        )
+        menu_record = logging.LogRecord(
+            name="kykloi.menu",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=11,
+            msg="Menu option selected",
+            args=(),
+            exc_info=None,
+        )
+        self.assertFalse(filt.filter(server_record))
+        self.assertTrue(filt.filter(menu_record))
+
+    def test_setup_logging_console_exclusion_preserves_file_logging(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_file = Path(tmp_dir) / "exclusion_test.log"
+            try:
+                setup_logging(
+                    subsystem="launcher",
+                    verbose=True,
+                    log_file=log_file,
+                    enable_console=True,
+                    console_exclude_subsystems=("server",),
+                )
+                root_logger = logging.getLogger("kykloi")
+                console_handler = [
+                    h
+                    for h in root_logger.handlers
+                    if isinstance(h, logging.StreamHandler)
+                    and not isinstance(h, logging.FileHandler)
+                ][0]
+
+                server_logger = get_logger("server")
+                server_record = logging.LogRecord(
+                    name=server_logger.name,
+                    level=logging.ERROR,
+                    pathname=__file__,
+                    lineno=1,
+                    msg="Server error",
+                    args=(),
+                    exc_info=None,
+                )
+
+                # Console handler filter rejects it
+                self.assertFalse(console_handler.filter(server_record))
+
+                # File logging still works through the root handler
+                server_logger.error("Logged to file correctly")
+                for h in root_logger.handlers:
+                    h.flush()
+
+                content = log_file.read_text(encoding="utf-8")
+                self.assertIn("Logged to file correctly", content)
             finally:
                 root_logger = logging.getLogger("kykloi")
                 for handler in list(root_logger.handlers):

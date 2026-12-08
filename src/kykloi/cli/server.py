@@ -6,15 +6,17 @@ compilation backpressure handling (503), and threaded socket orchestration.
 """
 
 import http.server
+import logging
 import mimetypes
 import os
 import re
 import socketserver
+import sys
 import threading
 import urllib.parse
 from pathlib import Path
 
-from kykloi.core.logger import get_logger
+from kykloi.core.logger import ConsoleSubsystemFilter, get_logger
 from kykloi.paths import DIST_DIR
 
 mimetypes.init()
@@ -58,7 +60,7 @@ class KykloiVaultHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format: str, *args):
         logger = get_logger("server")
         msg = format % args
-        code_match = re.search(r'"\s+(\d{3})\s+', msg)
+        code_match = re.search(r'(?:"\s+|code\s+)(\d{3})', msg)
         status_code = int(code_match.group(1)) if code_match else 200
 
         if status_code >= 500:
@@ -219,6 +221,25 @@ class ThreadedServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
+    def handle_error(self, request, client_address):
+        """Handle an error gracefully by routing to the logger instead of standard error."""
+        exc_type, exc_val, _ = sys.exc_info()
+        logger = get_logger("server")
+
+        if exc_type and issubclass(
+            exc_type, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
+        ):
+            logger.debug(
+                "Client %s disconnected prematurely: %s", client_address, exc_val
+            )
+            return
+
+        logger.error(
+            "Exception occurred during processing of request from %s",
+            client_address,
+            exc_info=True,
+        )
+
 
 def start_background_server(
     host: str, start_port: int, dist_dir: Path | None = None
@@ -227,6 +248,17 @@ def start_background_server(
     Spawns an asynchronous background HTTP daemon, hunting sequentially for
     an available port across 15 candidate ports.
     """
+    root_logger = logging.getLogger("kykloi")
+    for handler in root_logger.handlers:
+        if isinstance(handler, logging.StreamHandler) and not isinstance(
+            handler, logging.FileHandler
+        ):
+            has_filter = any(
+                isinstance(f, ConsoleSubsystemFilter) for f in handler.filters
+            )
+            if not has_filter:
+                handler.addFilter(ConsoleSubsystemFilter(("server",)))
+
     handler_class = KykloiVaultHandler
     if dist_dir is not None:
         target_dist = dist_dir
