@@ -509,10 +509,10 @@ def scaffold_new_document(content_root: Path) -> Path | None:
         is_secure = is_secure_input in ("y", "yes")
 
         target_dir = content_root
+        if sub_dir:
+            target_dir = target_dir / sub_dir.strip("/\\")
         if is_secure:
             target_dir = target_dir / "secure"
-        if sub_dir:
-            target_dir = target_dir / sub_dir
 
         while True:
             slug_title = slugify_stem(title)
