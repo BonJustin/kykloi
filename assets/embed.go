@@ -1,3 +1,4 @@
+// Package assets collects all static pandoc templates, configs, filters, and static inclusions.
 package assets
 
 import (
