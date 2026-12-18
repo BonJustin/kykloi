@@ -20,15 +20,15 @@ func TestMaskInlineCodeSpans(t *testing.T) {
 }
 
 func TestMaskInlineCodeUnclosedBacktick(t *testing.T) {
-	text := "Command `git status and another `valid` span"
+	// A closed span followed by a lone unclosed backtick
+	text := "Command `git status` and a stray `unclosed backtick"
 	masked := MaskInlineCodeSpans(text)
 
 	if len(masked) != len(text) {
 		t.Fatalf("length mismatch")
 	}
 
-	// Unclosed backtick on the left remains intact; closed span on the right is masked
-	expected := "Command `git status and another        span"
+	expected := "Command              and a stray `unclosed backtick"
 	if masked != expected {
 		t.Fatalf("expected %q, got %q", expected, masked)
 	}

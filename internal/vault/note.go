@@ -125,9 +125,9 @@ func SlugifyStem(rawStem string) string {
 		return "untitled"
 	}
 
-	// Step 1: Diacritic decomposition & ASCII fold
-	text := foldToASCII(cleaned)
-	text = strings.ToLower(text)
+	// Step 1: Lowercase first so diacritics match lowercase folding tables
+	text := strings.ToLower(cleaned)
+	text = foldToASCII(text)
 
 	// Step 2: Strip explicitly forbidden filesystem characters
 	text = forbiddenCharsRegex.ReplaceAllString(text, "")
