@@ -179,6 +179,16 @@ func extractKeysFromYAMLNode(node any, out map[string]struct{}) {
 				out[s] = struct{}{}
 			}
 		}
+	case map[any]any:
+		if refs, ok := v["references"]; ok {
+			extractKeysFromYAMLNode(refs, out)
+		}
+		if idVal, ok := v["id"]; ok {
+			s := strings.TrimSpace(fmt.Sprint(idVal))
+			if s != "" && s != "<nil>" {
+				out[s] = struct{}{}
+			}
+		}
 	case []any:
 		for _, item := range v {
 			extractKeysFromYAMLNode(item, out)
@@ -200,14 +210,17 @@ func extractKeysFromYAMLNode(node any, out map[string]struct{}) {
 // --------------------------------------------------------------------------
 
 // ExtractCitationKeysWithLines extracts all citation keys and their 1-based line numbers.
-// Code blocks, comments, and inline code are masked before scanning to avoid false positives.
+// Frontmatter (if present), code blocks, comments, and inline code are masked before
+// scanning to strictly avoid false positives while keeping line numbers 1:1 with the source file.
 func ExtractCitationKeysWithLines(content string) []CitationOccurrence {
-	masked := MaskCodeAndDelimiters(content)
+	masked := maskFrontmatter(content)
+	masked = MaskCodeAndDelimiters(masked)
 	lines := strings.Split(masked, "\n")
 	results := make([]CitationOccurrence, 0, len(lines)/4)
 
-	for lineIdx, line := range lines {
+	for lineIdx, rawLine := range lines {
 		lineNo := lineIdx + 1
+		line := strings.TrimRight(rawLine, "\r")
 		matches := citeKeyRegex.FindAllStringSubmatch(line, -1)
 		for _, m := range matches {
 			if len(m) < 2 {
@@ -225,6 +238,55 @@ func ExtractCitationKeysWithLines(content string) []CitationOccurrence {
 	}
 
 	return results
+}
+
+// maskFrontmatter blanks out frontmatter lines with spaces while preserving
+// exact line count and byte length so downstream body line numbers match 1:1 with disk.
+func maskFrontmatter(content string) string {
+	clean := strings.TrimPrefix(content, "\ufeff")
+	bomLen := len(content) - len(clean)
+
+	if !strings.HasPrefix(clean, "---\n") && !strings.HasPrefix(clean, "---\r\n") && clean != "---" {
+		return content
+	}
+
+	start := 4
+	if strings.HasPrefix(clean, "---\r\n") {
+		start = 5
+	}
+
+	rest := clean[start:]
+	pos := 0
+
+	for pos < len(rest) {
+		lineEnd := strings.IndexByte(rest[pos:], '\n')
+		var line string
+		var nextPos int
+
+		if lineEnd == -1 {
+			line = rest[pos:]
+			nextPos = len(rest)
+		} else {
+			line = rest[pos : pos+lineEnd]
+			nextPos = pos + lineEnd + 1
+		}
+
+		trimmed := strings.TrimSpace(strings.TrimRight(line, "\r"))
+		if trimmed == "---" || trimmed == "..." {
+			endOffset := bomLen + start + nextPos
+			buf := []byte(content)
+			for i := 0; i < endOffset && i < len(buf); i++ {
+				if buf[i] != '\n' && buf[i] != '\r' {
+					buf[i] = ' '
+				}
+			}
+			return string(buf)
+		}
+
+		pos = nextPos
+	}
+
+	return content
 }
 
 // --------------------------------------------------------------------------
@@ -310,7 +372,7 @@ func AuditCitations(scanResult *ScanResult) ([]CitationDiagnostic, error) {
 		// 4b. Custom bibliography override
 		customBib := parsed.Metadata.Bibliography
 		if customBib != "" {
-			cleanCustom := strings.ToLower(path.Base(customBib))
+			cleanCustom := strings.ToLower(path.Base(filepath.ToSlash(customBib)))
 			if targetBib, ok := canonicalMap[cleanCustom]; ok {
 				for k := range getKeysForFile(targetBib) {
 					activeKeys[k] = struct{}{}
@@ -329,7 +391,7 @@ func AuditCitations(scanResult *ScanResult) ([]CitationDiagnostic, error) {
 						SourceRelPath: f.RelPath,
 						LineNumber:    1,
 						CiteKey:       customBib,
-						Reason:        fmt.Sprintf("Custom bibliography %q declared in frontmatter not found.", customBib),
+						Reason:        fmt.Sprintf("Custom bibliography '%s' declared in frontmatter not found.", customBib),
 					})
 				}
 			}
@@ -347,7 +409,7 @@ func AuditCitations(scanResult *ScanResult) ([]CitationDiagnostic, error) {
 		}
 
 		// 4d. Validate in-text citations against active keys
-		inTextCites := ExtractCitationKeysWithLines(parsed.Body)
+		inTextCites := ExtractCitationKeysWithLines(content)
 		if len(inTextCites) > 0 && len(activeKeys) == 0 && customBib == "" {
 			for _, occ := range inTextCites {
 				diagnostics = append(diagnostics, CitationDiagnostic{

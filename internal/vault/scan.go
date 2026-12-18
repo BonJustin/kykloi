@@ -1,3 +1,4 @@
+// Package vault provides citation auditing, masking, vault scanning, and note scaffolding.
 package vault
 
 import (
