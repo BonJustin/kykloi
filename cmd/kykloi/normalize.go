@@ -35,6 +35,15 @@ func runNormalize(vaultRoot string, args []string) error {
 	}
 	defer db.Close()
 
+	// 0. Automatic crash recovery check
+	recovered, sessionID, err := ledger.RecoverUncommittedJournal(v.ContentDir(), db)
+	if err != nil {
+		return fmt.Errorf("crash recovery check: %w", err)
+	}
+	if recovered {
+		fmt.Printf("Notice: recovered interrupted mutation session %s\n", sessionID)
+	}
+
 	statCache, err := db.LoadStatCache()
 	if err != nil {
 		return fmt.Errorf("loading stat cache: %w", err)
@@ -124,7 +133,35 @@ func runNormalize(vaultRoot string, args []string) error {
 		return nil
 	}
 
-	// 1. Execute physical disk renames
+	// 1. Stage the write-ahead journal before touching files on disk
+	jRenames := make([]ledger.JournalRenameOp, len(diskRenames))
+	for i, op := range diskRenames {
+		jRenames[i] = ledger.JournalRenameOp{
+			SrcRelPath: op.SrcRelPath,
+			DstRelPath: op.DstRelPath,
+		}
+	}
+
+	jPatches := make(map[string][]ledger.JournalPatch, len(healingPlan.PatchesByFile))
+	for f, patches := range healingPlan.PatchesByFile {
+		jpList := make([]ledger.JournalPatch, len(patches))
+		for i, p := range patches {
+			jpList[i] = ledger.JournalPatch{
+				StartChar: p.StartChar,
+				EndChar:   p.EndChar,
+				OldTarget: p.OldTarget,
+				NewTarget: p.NewTarget,
+			}
+		}
+		jPatches[f] = jpList
+	}
+
+	journalSession, err := ledger.BeginJournal(db, v.ContentDir(), jRenames, jPatches)
+	if err != nil {
+		return fmt.Errorf("initializing write-ahead journal: %w", err)
+	}
+
+	// 2. Execute physical disk renames
 	for _, op := range diskRenames {
 		srcAbs := filepath.Join(v.ContentDir(), filepath.FromSlash(op.SrcRelPath))
 		dstAbs := filepath.Join(v.ContentDir(), filepath.FromSlash(op.DstRelPath))
@@ -137,14 +174,23 @@ func runNormalize(vaultRoot string, args []string) error {
 			return fmt.Errorf("renaming %s -> %s: %w", op.SrcRelPath, op.DstRelPath, err)
 		}
 	}
+	_ = ledger.PruneEmptyDirectories(v.ContentDir())
 
-	// 2. Execute atomic in-place link patches
+	if err := journalSession.MarkRenamed(); err != nil {
+		return fmt.Errorf("advancing journal to RENAMED: %w", err)
+	}
+
+	// 3. Execute atomic in-place link patches
 	patchedFiles, patchedLinks, err := graph.ExecuteHealingPlan(v.ContentDir(), healingPlan)
 	if err != nil {
 		return fmt.Errorf("executing link healing patches: %w", err)
 	}
 
-	// 3. Update ledger database state
+	if err := journalSession.MarkPatched(); err != nil {
+		return fmt.Errorf("advancing journal to PATCHED: %w", err)
+	}
+
+	// 4. Update ledger database state & commit
 	freshScan, err := v.Scan(nil)
 	if err == nil {
 		records := make([]ledger.FileRecord, 0, len(freshScan.Files))
@@ -162,6 +208,10 @@ func runNormalize(vaultRoot string, args []string) error {
 			})
 		}
 		_ = db.UpsertFilesBatch(records)
+	}
+
+	if err := journalSession.Commit(); err != nil {
+		return fmt.Errorf("committing journal: %w", err)
 	}
 
 	fmt.Printf("Normalization complete:\n")

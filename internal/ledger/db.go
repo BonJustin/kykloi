@@ -938,6 +938,43 @@ func (db *DB) DeleteArtifactsByPipeline(pipeline string) error {
 	return nil
 }
 
+// GetAllBuildArtifacts retrieves all cached build artifacts for a specific pipeline.
+func (db *DB) GetAllBuildArtifacts(pipeline string) (map[string]BuildArtifactRecord, error) {
+	rows, err := db.sql.Query(`
+SELECT id, pipeline, rel_path, src_sha256, global_deps_hash, artifact_type, built_at
+FROM build_artifacts WHERE pipeline = ?;
+`, pipeline)
+	if err != nil {
+		return nil, fmt.Errorf("querying build artifacts for %q: %w", pipeline, err)
+	}
+	defer rows.Close()
+
+	artifacts := make(map[string]BuildArtifactRecord)
+	for rows.Next() {
+		var (
+			rec     BuildArtifactRecord
+			builtAt float64
+		)
+		if err := rows.Scan(
+			&rec.ID,
+			&rec.Pipeline,
+			&rec.RelPath,
+			&rec.SrcSHA256,
+			&rec.GlobalDepsHash,
+			&rec.ArtifactType,
+			&builtAt,
+		); err != nil {
+			return nil, fmt.Errorf("scanning build artifact: %w", err)
+		}
+		rec.BuiltAt = time.Unix(0, int64(builtAt*1e9))
+		artifacts[rec.RelPath] = rec
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return artifacts, nil
+}
+
 // -----------------------------------------------------------------------------
 // Mutation Journal Operations (Crash Recovery)
 // -----------------------------------------------------------------------------

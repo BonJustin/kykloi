@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -35,15 +36,14 @@ Global Flags:
 )
 
 func main() {
-	// Set up signal handling for clean exit on SIGINT/SIGTERM (Unix exit 130 on SIGINT)
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		<-sigChan
-		os.Exit(130)
-	}()
+	// Set up signal context for clean exit on SIGINT/SIGTERM (Unix exit 130 on SIGINT)
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 
-	if err := run(os.Args[1:]); err != nil {
+	if err := runContext(ctx, os.Args[1:]); err != nil {
+		if errors.Is(err, context.Canceled) {
+			os.Exit(130)
+		}
 		if !errors.Is(err, flag.ErrHelp) {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		}
@@ -52,6 +52,10 @@ func main() {
 }
 
 func run(args []string) error {
+	return runContext(context.Background(), args)
+}
+
+func runContext(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		fmt.Print(UsageSynopsis)
 		return nil
@@ -111,7 +115,7 @@ func run(args []string) error {
 		return runBuild(vaultFlag, subArgs)
 
 	case "serve":
-		return runServe(vaultFlag, subArgs)
+		return runServe(ctx, vaultFlag, subArgs)
 
 	default:
 		return fmt.Errorf("unknown subcommand %q (run 'kykloi help' for usage)", subcmd)

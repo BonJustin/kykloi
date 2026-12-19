@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCLI_VersionAndHelp(t *testing.T) {
@@ -148,14 +151,21 @@ func TestCLI_Normalize(t *testing.T) {
 	}
 }
 
-func TestCLI_BuildAndServeStubs(t *testing.T) {
+func TestCLI_BuildAndServe(t *testing.T) {
 	tmpVault := t.TempDir()
 
-	if err := run([]string{"--vault", tmpVault, "build"}); err != nil {
-		t.Fatalf("build stub failed: %v", err)
+	err := run([]string{"--vault", tmpVault, "build", "--dry-run"})
+	if err != nil && strings.Contains(err.Error(), "pandoc executable") {
+		t.Logf("pandoc not installed on host: %v", err)
+	} else if err != nil {
+		t.Fatalf("build --dry-run failed: %v", err)
 	}
 
-	if err := run([]string{"--vault", tmpVault, "serve"}); err != nil {
-		t.Fatalf("serve stub failed: %v", err)
+	// Test serve with a short timeout context so it starts and shuts down cleanly
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	if err := runContext(ctx, []string{"--vault", tmpVault, "serve"}); err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatalf("serve failed: %v", err)
 	}
 }

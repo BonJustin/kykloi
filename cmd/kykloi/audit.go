@@ -21,10 +21,14 @@ func runAudit(vaultRoot string, args []string) error {
 		return fmt.Errorf("resolving vault: %w", err)
 	}
 
-	// 1. Optional stat-cache from ledger if available
+	// 1. Optional stat-cache from ledger & automatic recovery check
 	var statCache vault.StatCache
 	if db, err := ledger.Open(v.LedgerFile()); err == nil {
 		defer db.Close()
+		recovered, sessionID, err := ledger.RecoverUncommittedJournal(v.ContentDir(), db)
+		if err == nil && recovered {
+			fmt.Printf("Notice: recovered interrupted mutation session %s\n\n", sessionID)
+		}
 		if cache, err := db.LoadStatCache(); err == nil {
 			statCache = cache
 		}
