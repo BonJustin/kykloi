@@ -14,7 +14,7 @@ wheels/
 htmlcov/
 
 # --- Go Binaries & Build Output ---
-/wyrdgewin
+/kykloi
 /bin/
 /dist/
 

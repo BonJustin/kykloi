@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/assets"
-	"github.com/BonJustin/wyrdgewin/internal/pipeline"
+	"github.com/BonJustin/kykloi/assets"
+	"github.com/BonJustin/kykloi/internal/pipeline"
 )
 
 func TestStagePandocAssets(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/internal/ledger"
+	"github.com/BonJustin/kykloi/internal/ledger"
 )
 
 func TestJournalSession_NormalLifecycle(t *testing.T) {

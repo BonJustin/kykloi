@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 func TestCreateBackup_Success(t *testing.T) {

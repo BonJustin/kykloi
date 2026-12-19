@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/vault"
 
 	_ "modernc.org/sqlite"
 )

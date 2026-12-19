@@ -3,7 +3,7 @@ package graph_test
 import (
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/internal/graph"
+	"github.com/BonJustin/kykloi/internal/graph"
 )
 
 func TestParseMarkdownLinksBasic(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/internal/graph"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/graph"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 type memoryReader map[string]string

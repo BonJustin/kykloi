@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/internal/ledger"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/ledger"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 // Pipeline defines the standard contract for output publishing engines (e.g. HTML, PDF, EPUB).

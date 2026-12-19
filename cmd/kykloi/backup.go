@@ -4,7 +4,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/vault"
 	"github.com/dustin/go-humanize"
 )
 

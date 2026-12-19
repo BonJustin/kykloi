@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/BonJustin/wyrdgewin/internal/ledger"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/ledger"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 var (

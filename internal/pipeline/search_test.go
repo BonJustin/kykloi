@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/internal/pipeline"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/pipeline"
+	"github.com/BonJustin/kykloi/internal/vault"
 
 	_ "modernc.org/sqlite"
 )

@@ -4,7 +4,7 @@ import "testing"
 
 func TestEncryptDecryptRoundTrip(t *testing.T) {
 	pass := "secret-test-passphrase"
-	original := "Hello, Wyrdgewin!"
+	original := "Hello, Kykloi!"
 
 	encrypted, err := EncryptPayload(original, pass)
 	if err != nil {

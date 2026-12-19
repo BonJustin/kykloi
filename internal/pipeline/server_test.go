@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/internal/pipeline"
+	"github.com/BonJustin/kykloi/internal/pipeline"
 )
 
 func TestServer_Start_And_Stop(t *testing.T) {

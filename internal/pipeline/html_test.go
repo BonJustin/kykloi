@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BonJustin/wyrdgewin/internal/ledger"
-	"github.com/BonJustin/wyrdgewin/internal/pipeline"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/ledger"
+	"github.com/BonJustin/kykloi/internal/pipeline"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 func TestHTMLPipeline_Clean(t *testing.T) {

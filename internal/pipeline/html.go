@@ -20,10 +20,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/assets"
-	"github.com/BonJustin/wyrdgewin/internal/crypto"
-	"github.com/BonJustin/wyrdgewin/internal/ledger"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/assets"
+	"github.com/BonJustin/kykloi/internal/crypto"
+	"github.com/BonJustin/kykloi/internal/ledger"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 var tagSplitRegex = regexp.MustCompile(`[,;\s]+`)

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/assets"
+	"github.com/BonJustin/kykloi/assets"
 )
 
 const (

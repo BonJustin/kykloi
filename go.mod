@@ -1,4 +1,4 @@
-module github.com/BonJustin/wyrdgewin
+module github.com/BonJustin/kykloi
 
 go 1.27.5
 

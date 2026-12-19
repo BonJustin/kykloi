@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/internal/pipeline"
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/pipeline"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 func runServe(ctx context.Context, vaultRoot string, args []string) error {

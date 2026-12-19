@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/BonJustin/wyrdgewin/internal/vault"
+	"github.com/BonJustin/kykloi/internal/vault"
 )
 
 // LinkPatch defines an exact byte-range text replacement in a markdown document.

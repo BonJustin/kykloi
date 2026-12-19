@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BonJustin/wyrdgewin/internal/ledger"
+	"github.com/BonJustin/kykloi/internal/ledger"
 )
 
 func setupTestDB(t *testing.T) *ledger.DB {
