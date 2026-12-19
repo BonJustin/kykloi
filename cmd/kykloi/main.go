@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime/debug"
+	"strings"
 	"syscall"
 )
 
@@ -15,6 +17,13 @@ var (
 	// Version of the Kykloi engine (can be overridden via -ldflags "-X main.Version=...").
 	Version = "0.1.0"
 )
+
+func init() {
+	// If installed via 'go install ...@vX.Y.Z', automatically adopt the tagged version
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		Version = strings.TrimPrefix(info.Main.Version, "v")
+	}
+}
 
 const (
 	// UsageSynopsis provides concise command reference.
