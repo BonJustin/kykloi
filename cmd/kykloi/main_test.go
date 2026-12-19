@@ -1,0 +1,161 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestCLI_VersionAndHelp(t *testing.T) {
+	if err := run([]string{"version"}); err != nil {
+		t.Fatalf("expected nil for version, got %v", err)
+	}
+	if err := run([]string{"--version"}); err != nil {
+		t.Fatalf("expected nil for --version, got %v", err)
+	}
+	if err := run([]string{"help"}); err != nil {
+		t.Fatalf("expected nil for help, got %v", err)
+	}
+	if err := run([]string{"--help"}); err != nil {
+		t.Fatalf("expected nil for --help, got %v", err)
+	}
+	if err := run([]string{}); err != nil {
+		t.Fatalf("expected nil for empty args (prints help), got %v", err)
+	}
+}
+
+func TestCLI_UnknownSubcommand(t *testing.T) {
+	if err := run([]string{"foobar"}); err == nil {
+		t.Fatal("expected error for unknown subcommand, got nil")
+	}
+}
+
+func TestCLI_NewAndBackup(t *testing.T) {
+	tmpVault := t.TempDir()
+
+	// 1. Scaffold a new note
+	err := run([]string{"--vault", tmpVault, "new", "Project Inception"})
+	if err != nil {
+		t.Fatalf("failed to run 'new': %v", err)
+	}
+
+	contentDir := filepath.Join(tmpVault, "content")
+	entries, err := os.ReadDir(contentDir)
+	if err != nil {
+		t.Fatalf("reading content dir: %v", err)
+	}
+
+	foundNote := false
+	var noteName string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), "-project-inception.md") {
+			foundNote = true
+			noteName = e.Name()
+			break
+		}
+	}
+	if !foundNote {
+		t.Fatalf("expected note ending in '-project-inception.md', got %v", entries)
+	}
+
+	noteContent, err := os.ReadFile(filepath.Join(contentDir, noteName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(noteContent), `title: "Project Inception"`) {
+		t.Errorf("expected title in frontmatter, got:\n%s", string(noteContent))
+	}
+
+	// 2. Run backup
+	err = run([]string{"backup", "--vault", tmpVault, "--name", "first-backup.zip"})
+	if err != nil {
+		t.Fatalf("failed to run 'backup': %v", err)
+	}
+
+	backupsDir := filepath.Join(tmpVault, "backups")
+	archivePath := filepath.Join(backupsDir, "first-backup.zip")
+	sidecarPath := filepath.Join(backupsDir, "first-backup.zip.sha256")
+
+	if _, err := os.Stat(archivePath); err != nil {
+		t.Errorf("archive file not found: %v", err)
+	}
+	if _, err := os.Stat(sidecarPath); err != nil {
+		t.Errorf("sidecar file not found: %v", err)
+	}
+}
+
+func TestCLI_Audit_PassedAndFailed(t *testing.T) {
+	tmpVault := t.TempDir()
+
+	// 1. Create a clean note
+	if err := run([]string{"--vault", tmpVault, "new", "Clean Note"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Audit should pass
+	if err := run([]string{"--vault", tmpVault, "audit"}); err != nil {
+		t.Fatalf("expected clean audit to pass, got: %v", err)
+	}
+
+	// 2. Add a note with a broken link
+	brokenNotePath := filepath.Join(tmpVault, "content", "broken.md")
+	brokenContent := "---\ntitle: \"Broken\"\n---\n\nCheck out [missing note](non-existent-file.md).\n"
+	if err := os.WriteFile(brokenNotePath, []byte(brokenContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Audit should now fail
+	if err := run([]string{"--vault", tmpVault, "audit"}); err == nil {
+		t.Fatal("expected audit to fail due to dead link, got nil")
+	}
+}
+
+func TestCLI_Normalize(t *testing.T) {
+	tmpVault := t.TempDir()
+
+	contentDir := filepath.Join(tmpVault, "content")
+	if err := os.MkdirAll(contentDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create un-slugified file
+	unslugifiedPath := filepath.Join(contentDir, "Raw Note Name.md")
+	content := "# Raw Note\n"
+	if err := os.WriteFile(unslugifiedPath, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Dry run
+	if err := run([]string{"--vault", tmpVault, "normalize", "--dry-run"}); err != nil {
+		t.Fatalf("normalize --dry-run failed: %v", err)
+	}
+
+	// File should still exist under raw name after dry-run
+	if _, err := os.Stat(unslugifiedPath); err != nil {
+		t.Errorf("file was modified during dry run: %v", err)
+	}
+
+	// 2. Live normalize
+	if err := run([]string{"--vault", tmpVault, "normalize"}); err != nil {
+		t.Fatalf("normalize failed: %v", err)
+	}
+
+	// File should now be renamed to raw-note-name.md
+	canonicalPath := filepath.Join(contentDir, "raw-note-name.md")
+	if _, err := os.Stat(canonicalPath); err != nil {
+		t.Errorf("expected canonical file at %s, not found: %v", canonicalPath, err)
+	}
+}
+
+func TestCLI_BuildAndServeStubs(t *testing.T) {
+	tmpVault := t.TempDir()
+
+	if err := run([]string{"--vault", tmpVault, "build"}); err != nil {
+		t.Fatalf("build stub failed: %v", err)
+	}
+
+	if err := run([]string{"--vault", tmpVault, "serve"}); err != nil {
+		t.Fatalf("serve stub failed: %v", err)
+	}
+}
