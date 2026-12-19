@@ -11,10 +11,12 @@ import (
 	"syscall"
 )
 
-const (
-	// Version of the Kykloi engine.
+var (
+	// Version of the Kykloi engine (can be overridden via -ldflags "-X main.Version=...").
 	Version = "0.1.0"
+)
 
+const (
 	// UsageSynopsis provides concise command reference.
 	UsageSynopsis = `Usage: kykloi [--vault <path>] <subcommand> [flags] [arguments]
 
