@@ -22,6 +22,7 @@ import (
 
 	"github.com/BonJustin/kykloi/assets"
 	"github.com/BonJustin/kykloi/internal/crypto"
+	"github.com/BonJustin/kykloi/internal/graph"
 	"github.com/BonJustin/kykloi/internal/ledger"
 	"github.com/BonJustin/kykloi/internal/vault"
 )
@@ -106,6 +107,20 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 
 	// Synchronize files table in ledger
 	if db != nil && !opts.DryRun {
+		dbFiles, err := db.GetAllFiles()
+		if err == nil {
+			var deletedPaths []string
+			for p := range dbFiles {
+				if _, exists := scanResult.FilesByPath[p]; !exists {
+					deletedPaths = append(deletedPaths, p)
+				}
+			}
+			if len(deletedPaths) > 0 {
+				sort.Strings(deletedPaths)
+				_ = db.DeleteFilesByPathsBatch(deletedPaths)
+			}
+		}
+
 		records := make([]ledger.FileRecord, 0, len(scanResult.Files))
 		for _, f := range scanResult.Files {
 			records = append(records, ledger.FileRecord{
@@ -165,6 +180,16 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 	}
 
 	// 6. Load metadata and existing cached artifacts
+	canonicalMap := make(map[string]string, len(scanResult.Files))
+	canonicalToRel := make(map[string]string, len(scanResult.Files))
+	currentCanonicals := make(map[string]struct{}, len(scanResult.Files))
+	for _, f := range scanResult.Files {
+		canonicalMap[strings.ToLower(f.CanonicalFilename)] = filepath.Join(v.ContentDir(), filepath.FromSlash(f.RelPath))
+		canonicalToRel[f.CanonicalFilename] = f.RelPath
+		currentCanonicals[f.CanonicalFilename] = struct{}{}
+	}
+
+	dirtyLinks := make(map[string][]ledger.LinkRecord)
 	metaMap := make(map[string]vault.NoteMetadata)
 	for _, f := range scanResult.Files {
 		if f.IsMedia {
@@ -184,9 +209,15 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 						Keywords:          parsed.Metadata.Keywords,
 						HasCitations:      parsed.Metadata.HasCitations,
 					})
+
+					extractedLinks := graph.ParseMarkdownLinks(string(content), f.CanonicalFilename)
+					dirtyLinks[f.CanonicalFilename] = graph.ToLinkRecords(extractedLinks, canonicalToRel, currentCanonicals)
 				}
 			}
 		}
+	}
+	if db != nil && !opts.DryRun && len(dirtyLinks) > 0 {
+		_ = db.ReplaceLinksBatch(dirtyLinks)
 	}
 
 	existingArtifacts := make(map[string]ledger.BuildArtifactRecord)
@@ -348,10 +379,12 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 					default:
 					}
 
-					bibPath := task.customBib
+					noteDir := filepath.Dir(task.srcAbs)
+					bibPath := resolveVaultFile(task.customBib, noteDir, v.ContentDir(), canonicalMap, ".bib")
 					if bibPath == "" {
 						bibPath = centralBib
 					}
+					cslPath := resolveVaultFile(task.customCSL, noteDir, v.ContentDir(), canonicalMap, ".csl")
 
 					err := compileMarkdownFile(
 						ctx,
@@ -365,7 +398,7 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 						v.Config.TitlePrefix,
 						task.hasCitations,
 						bibPath,
-						task.customCSL,
+						cslPath,
 						task.file.IsSecure,
 						passphrase,
 					)
@@ -416,10 +449,23 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 		}
 	}
 
-	// 12. Prune orphan files from dist/
+	// 12. Prune orphan files from dist/ and build_artifacts
 	orphansPruned := 0
 	if !opts.DryRun {
 		orphansPruned = pruneOrphans(distDir, expectedOutputs)
+		if db != nil {
+			var deadArtifacts []string
+			for rel := range existingArtifacts {
+				dstAbs := filepath.Join(distDir, filepath.FromSlash(rel))
+				if _, expected := expectedOutputs[dstAbs]; !expected {
+					deadArtifacts = append(deadArtifacts, rel)
+				}
+			}
+			if len(deadArtifacts) > 0 {
+				sort.Strings(deadArtifacts)
+				_ = db.DeleteArtifactsByPathsBatch(p.Name(), deadArtifacts)
+			}
+		}
 	}
 
 	// 13. Save build state to ledger
@@ -702,13 +748,56 @@ func compileAboutContent(ctx context.Context, pandocBin string, staged *StagedAs
 	return strings.TrimSpace(string(out))
 }
 
+// resolveVaultFile deterministically resolves a CSL or bibliography reference:
+// 1. Existing absolute path
+// 2. Path relative to note's directory
+// 3. Path relative to vault content root
+// 4. Exact canonical filename match anywhere in vault
+// 5. Canonical stem + default extension match (e.g. "apa" -> "apa.csl")
+// 6. Raw passthrough (for Pandoc built-in styles)
+func resolveVaultFile(raw string, noteDir, contentDir string, canonicalMap map[string]string, defaultExt string) string {
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return ""
+	}
+
+	if filepath.IsAbs(clean) && fileExists(clean) {
+		return clean
+	}
+
+	noteRel := filepath.Join(noteDir, filepath.FromSlash(clean))
+	if fileExists(noteRel) {
+		return noteRel
+	}
+
+	contentRel := filepath.Join(contentDir, filepath.FromSlash(clean))
+	if fileExists(contentRel) {
+		return contentRel
+	}
+
+	base := strings.ToLower(filepath.Base(filepath.ToSlash(clean)))
+	if abs, ok := canonicalMap[base]; ok {
+		return abs
+	}
+
+	if defaultExt != "" && !strings.Contains(base, ".") {
+		if abs, ok := canonicalMap[base+defaultExt]; ok {
+			return abs
+		}
+	}
+
+	return clean
+}
+
 func findVaultBibliography(contentDir string, files []vault.ScannedFile) string {
 	candidates := []string{
 		"references.bib",
 		"library.bib",
 		"bibliography.bib",
 		"references.yaml",
+		"references.yml",
 		"bibliography.yaml",
+		"bibliography.yml",
 	}
 
 	for _, f := range files {

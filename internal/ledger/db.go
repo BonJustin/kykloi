@@ -731,6 +731,65 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 	return tx.Commit()
 }
 
+// ReplaceLinksBatch atomically replaces link records for multiple source documents in a single transaction.
+func (db *DB) ReplaceLinksBatch(linksBySource map[string][]LinkRecord) error {
+	if len(linksBySource) == 0 {
+		return nil
+	}
+
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return fmt.Errorf("beginning replace links batch transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	delStmt, err := tx.Prepare("DELETE FROM links WHERE source_canonical = ?;")
+	if err != nil {
+		return fmt.Errorf("preparing delete links statement: %w", err)
+	}
+	defer delStmt.Close()
+
+	insStmt, err := tx.Prepare(`
+INSERT INTO links (source_canonical, target_canonical, target_rel_path, raw_target, line_number, start_char, end_char, is_image, is_broken)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+`)
+	if err != nil {
+		return fmt.Errorf("preparing insert link statement: %w", err)
+	}
+	defer insStmt.Close()
+
+	for sourceCanonical, links := range linksBySource {
+		if _, err := delStmt.Exec(sourceCanonical); err != nil {
+			return fmt.Errorf("clearing links for %q: %w", sourceCanonical, err)
+		}
+		for _, l := range links {
+			isImg := 0
+			if l.IsImage {
+				isImg = 1
+			}
+			isBrk := 0
+			if l.IsBroken {
+				isBrk = 1
+			}
+			if _, err := insStmt.Exec(
+				sourceCanonical,
+				l.TargetCanonical,
+				l.TargetRelPath,
+				l.RawTarget,
+				l.LineNumber,
+				l.StartChar,
+				l.EndChar,
+				isImg,
+				isBrk,
+			); err != nil {
+				return fmt.Errorf("inserting link from %q to %q: %w", sourceCanonical, l.TargetCanonical, err)
+			}
+		}
+	}
+
+	return tx.Commit()
+}
+
 // GetInboundLinks retrieves all inbound links pointing to a target canonical filename.
 // Utilizes idx_links_target for sub-millisecond lookup.
 func (db *DB) GetInboundLinks(targetCanonical string) ([]LinkRecord, error) {
@@ -936,6 +995,31 @@ func (db *DB) DeleteArtifactsByPipeline(pipeline string) error {
 		return fmt.Errorf("deleting build artifacts for pipeline %q: %w", pipeline, err)
 	}
 	return nil
+}
+
+// DeleteArtifactsByPathsBatch atomically purges obsolete build artifact records for a pipeline.
+func (db *DB) DeleteArtifactsByPathsBatch(pipeline string, relPaths []string) error {
+	if len(relPaths) == 0 {
+		return nil
+	}
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return fmt.Errorf("beginning delete artifacts transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	stmt, err := tx.Prepare("DELETE FROM build_artifacts WHERE pipeline = ? AND rel_path = ?;")
+	if err != nil {
+		return fmt.Errorf("preparing delete artifact statement: %w", err)
+	}
+	defer stmt.Close()
+
+	for _, p := range relPaths {
+		if _, err := stmt.Exec(pipeline, p); err != nil {
+			return fmt.Errorf("deleting build artifact %q for pipeline %q: %w", p, pipeline, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // GetAllBuildArtifacts retrieves all cached build artifacts for a specific pipeline.

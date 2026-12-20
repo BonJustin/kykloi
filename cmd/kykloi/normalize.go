@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"github.com/BonJustin/kykloi/internal/graph"
 	"github.com/BonJustin/kykloi/internal/ledger"
@@ -193,8 +194,25 @@ func runNormalize(vaultRoot string, args []string) error {
 	// 4. Update ledger database state & commit
 	freshScan, err := v.Scan(nil)
 	if err == nil {
+		if dbFiles, err := db.GetAllFiles(); err == nil {
+			var deletedPaths []string
+			for p := range dbFiles {
+				if _, exists := freshScan.FilesByPath[p]; !exists {
+					deletedPaths = append(deletedPaths, p)
+				}
+			}
+			if len(deletedPaths) > 0 {
+				sort.Strings(deletedPaths)
+				_ = db.DeleteFilesByPathsBatch(deletedPaths)
+			}
+		}
+
+		canonicalToRel := make(map[string]string, len(freshScan.Files))
+		currentCanonicals := make(map[string]struct{}, len(freshScan.Files))
 		records := make([]ledger.FileRecord, 0, len(freshScan.Files))
 		for _, f := range freshScan.Files {
+			canonicalToRel[f.CanonicalFilename] = f.RelPath
+			currentCanonicals[f.CanonicalFilename] = struct{}{}
 			records = append(records, ledger.FileRecord{
 				CanonicalFilename: f.CanonicalFilename,
 				Stem:              f.Stem,
@@ -208,6 +226,20 @@ func runNormalize(vaultRoot string, args []string) error {
 			})
 		}
 		_ = db.UpsertFilesBatch(records)
+
+		allLinks := make(map[string][]ledger.LinkRecord)
+		for _, f := range freshScan.Files {
+			if f.IsMedia {
+				continue
+			}
+			if content, err := reader.ReadDocument(f.RelPath); err == nil {
+				extracted := graph.ParseMarkdownLinks(content, f.CanonicalFilename)
+				allLinks[f.CanonicalFilename] = graph.ToLinkRecords(extracted, canonicalToRel, currentCanonicals)
+			}
+		}
+		if len(allLinks) > 0 {
+			_ = db.ReplaceLinksBatch(allLinks)
+		}
 	}
 
 	if err := journalSession.Commit(); err != nil {

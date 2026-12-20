@@ -212,6 +212,11 @@ Content here.
 		t.Fatalf("search.db missing or empty: %v", err)
 	}
 
+	inbound, err := db.GetInboundLinks("second-doc.md")
+	if err != nil || len(inbound) == 0 {
+		t.Errorf("expected inbound link to second-doc.md in ledger links table, got %d (err: %v)", len(inbound), err)
+	}
+
 	// 5. Test incremental build: running Build again without changes should build 0 artifacts
 	res2, err := pipe.Build(ctx, v, db, pipeline.BuildOptions{})
 	if err != nil {
@@ -228,4 +233,89 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+var resolveVaultFile = pipeline.ResolveVaultFile
+
+func TestResolveVaultFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	contentDir := filepath.Join(tmpDir, "content")
+	notesDir := filepath.Join(contentDir, "notes")
+	bibDir := filepath.Join(contentDir, "bibliography")
+	_ = os.MkdirAll(notesDir, 0755)
+	_ = os.MkdirAll(bibDir, 0755)
+
+	cslFile := filepath.Join(bibDir, "apa.csl")
+	_ = os.WriteFile(cslFile, []byte("csl content"), 0644)
+
+	localBib := filepath.Join(notesDir, "local.bib")
+	_ = os.WriteFile(localBib, []byte("bib content"), 0644)
+
+	rootBib := filepath.Join(contentDir, "references.bib")
+	_ = os.WriteFile(rootBib, []byte("bib content"), 0644)
+
+	canonicalMap := map[string]string{
+		"apa.csl": cslFile,
+	}
+
+	tests := []struct {
+		name       string
+		raw        string
+		noteDir    string
+		defaultExt string
+		expected   string
+	}{
+		{
+			name:     "empty returns empty",
+			raw:      "",
+			expected: "",
+		},
+		{
+			name:     "existing absolute path returns absolute",
+			raw:      cslFile,
+			expected: cslFile,
+		},
+		{
+			name:     "note relative path",
+			raw:      "local.bib",
+			noteDir:  notesDir,
+			expected: localBib,
+		},
+		{
+			name:     "content relative path",
+			raw:      "references.bib",
+			noteDir:  notesDir,
+			expected: rootBib,
+		},
+		{
+			name:       "canonical lookup with extension",
+			raw:        "apa.csl",
+			noteDir:    notesDir,
+			defaultExt: ".csl",
+			expected:   cslFile,
+		},
+		{
+			name:       "canonical lookup without extension using defaultExt",
+			raw:        "apa",
+			noteDir:    notesDir,
+			defaultExt: ".csl",
+			expected:   cslFile,
+		},
+		{
+			name:       "passthrough for unknown styles",
+			raw:        "chicago-author-date",
+			noteDir:    notesDir,
+			defaultExt: ".csl",
+			expected:   "chicago-author-date",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			actual := resolveVaultFile(tt.raw, tt.noteDir, contentDir, canonicalMap, tt.defaultExt)
+			if actual != tt.expected {
+				t.Errorf("resolveVaultFile(%q) = %q, expected %q", tt.raw, actual, tt.expected)
+			}
+		})
+	}
 }

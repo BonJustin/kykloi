@@ -346,3 +346,149 @@ func TestMutationJournal(t *testing.T) {
 		t.Fatalf("ClearCommittedJournals failed: %v", err)
 	}
 }
+
+func TestReplaceLinksBatch(t *testing.T) {
+	db := setupTestDB(t)
+
+	// Insert parent file records for foreign key constraints
+	fileRecs := []ledger.FileRecord{
+		{
+			CanonicalFilename: "doc-a.md",
+			Stem:              "doc-a",
+			Ext:               ".md",
+			RelPath:           "notes/doc-a.md",
+			SHA256:            "hash-a",
+			ModTime:           time.Now(),
+			ModTimeNs:         time.Now().UnixNano(),
+			Size:              100,
+		},
+		{
+			CanonicalFilename: "doc-b.md",
+			Stem:              "doc-b",
+			Ext:               ".md",
+			RelPath:           "notes/doc-b.md",
+			SHA256:            "hash-b",
+			ModTime:           time.Now(),
+			ModTimeNs:         time.Now().UnixNano(),
+			Size:              200,
+		},
+		{
+			CanonicalFilename: "target.md",
+			Stem:              "target",
+			Ext:               ".md",
+			RelPath:           "notes/target.md",
+			SHA256:            "hash-t",
+			ModTime:           time.Now(),
+			ModTimeNs:         time.Now().UnixNano(),
+			Size:              150,
+		},
+	}
+	if err := db.UpsertFilesBatch(fileRecs); err != nil {
+		t.Fatalf("UpsertFilesBatch failed: %v", err)
+	}
+
+	batch := map[string][]ledger.LinkRecord{
+		"doc-a.md": {
+			{
+				SourceCanonical: "doc-a.md",
+				TargetCanonical: "target.md",
+				TargetRelPath:   "notes/target.md",
+				RawTarget:       "target.md",
+				LineNumber:      5,
+				StartChar:       10,
+				EndChar:         25,
+			},
+		},
+		"doc-b.md": {
+			{
+				SourceCanonical: "doc-b.md",
+				TargetCanonical: "target.md",
+				TargetRelPath:   "notes/target.md",
+				RawTarget:       "target.md",
+				LineNumber:      8,
+				StartChar:       30,
+				EndChar:         45,
+			},
+			{
+				SourceCanonical: "doc-b.md",
+				TargetCanonical: "missing.md",
+				TargetRelPath:   "",
+				RawTarget:       "missing.md",
+				LineNumber:      12,
+				StartChar:       60,
+				EndChar:         75,
+				IsBroken:        true,
+			},
+		},
+	}
+
+	if err := db.ReplaceLinksBatch(batch); err != nil {
+		t.Fatalf("ReplaceLinksBatch failed: %v", err)
+	}
+
+	inbound, err := db.GetInboundLinks("target.md")
+	if err != nil {
+		t.Fatalf("GetInboundLinks failed: %v", err)
+	}
+	if len(inbound) != 2 {
+		t.Fatalf("expected 2 inbound links to target.md, got %d", len(inbound))
+	}
+
+	broken, err := db.GetBrokenLinks()
+	if err != nil {
+		t.Fatalf("GetBrokenLinks failed: %v", err)
+	}
+	if len(broken) != 1 || broken[0].TargetCanonical != "missing.md" {
+		t.Fatalf("expected 1 broken link, got %+v", broken)
+	}
+}
+
+func TestDeleteArtifactsByPathsBatch(t *testing.T) {
+	db := setupTestDB(t)
+
+	arts := []ledger.BuildArtifactRecord{
+		{
+			Pipeline:     "html",
+			RelPath:      "notes/one.html",
+			SrcSHA256:    "h1",
+			ArtifactType: "html",
+			BuiltAt:      time.Now(),
+		},
+		{
+			Pipeline:     "html",
+			RelPath:      "notes/two.html",
+			SrcSHA256:    "h2",
+			ArtifactType: "html",
+			BuiltAt:      time.Now(),
+		},
+		{
+			Pipeline:     "html",
+			RelPath:      "notes/three.html",
+			SrcSHA256:    "h3",
+			ArtifactType: "html",
+			BuiltAt:      time.Now(),
+		},
+	}
+	for _, a := range arts {
+		if err := db.UpsertBuildArtifact(a); err != nil {
+			t.Fatalf("UpsertBuildArtifact failed: %v", err)
+		}
+	}
+
+	all, err := db.GetAllBuildArtifacts("html")
+	if err != nil || len(all) != 3 {
+		t.Fatalf("expected 3 artifacts, got %d (err: %v)", len(all), err)
+	}
+
+	if err := db.DeleteArtifactsByPathsBatch("html", []string{"notes/one.html", "notes/three.html"}); err != nil {
+		t.Fatalf("DeleteArtifactsByPathsBatch failed: %v", err)
+	}
+
+	remaining, err := db.GetAllBuildArtifacts("html")
+	if err != nil || len(remaining) != 1 {
+		t.Fatalf("expected 1 artifact remaining, got %d", len(remaining))
+	}
+	if _, ok := remaining["notes/two.html"]; !ok {
+		t.Errorf("expected notes/two.html to remain, got %+v", remaining)
+	}
+}
