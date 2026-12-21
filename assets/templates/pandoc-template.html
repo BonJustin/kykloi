@@ -208,10 +208,12 @@ __KYKLOI_ENCRYPTED_PAYLOAD__
             </div>
             $endif$
             <!--
-            $if(backlinks_html)$
+            $if(backlinks)$
             <div>
-                <h6>Backlinks:</h6>
-                $backlinks_html$
+                <span style="font-weight: bold;">Backlinks:&nbsp;</span><br>
+                $for(backlinks)$
+                    <a href="$backlinks.url$>$backlinks.title$</a><br>
+                $endfor$
             </div>
             $endif$
             -->
