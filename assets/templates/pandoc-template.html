@@ -204,17 +204,18 @@ __KYKLOI_ENCRYPTED_PAYLOAD__
                     $if(date_edtf)$<span>$date_edtf$</span>$endif$
                 </div>
             </div>
+            <!--
+            $if(backlinks_html)$
             <div class="grid">
                 <div>
                     <hr>
-                    <h6>
-                        Backlinks:
-                    </h6>
-
+                    $backlinks_html$
                 </div>
                 <div></div>
             </div>
+            $endif$
             $for(include-after)$ $include-after$ $endfor$
+            -->
         </footer>
     </body>
 </html>

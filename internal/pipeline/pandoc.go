@@ -46,8 +46,10 @@ type StagedAssets struct {
 // ResolvePandoc locates and verifies an operational Pandoc executable.
 // Priority:
 //  1. KYKLOI_PANDOC environment variable
-//  2. Host system PATH (exec.LookPath)
-//  3. Pinned cache directory: <UserCacheDir>/kykloi/bin/pandoc
+//  2. Portable/adjacent to current executable (e.g. flash drive bundle: exeDir/pandoc, exeDir/bin/pandoc, exeDir/tools/pandoc)
+//  3. Current working directory (./pandoc, ./bin/pandoc, ./tools/pandoc)
+//  4. Host system PATH (exec.LookPath)
+//  5. Pinned cache directory: <UserCacheDir>/kykloi/bin/pandoc
 func ResolvePandoc() (string, error) {
 	var candidates []string
 
@@ -56,16 +58,30 @@ func ResolvePandoc() (string, error) {
 		candidates = append(candidates, env)
 	}
 
-	// 2. System PATH
 	binName := "pandoc"
 	if runtime.GOOS == "windows" {
 		binName = "pandoc.exe"
 	}
+
+	// 2. Portable/adjacent to running executable (USB drive root or USB bin/ folder)
+	if exePath, err := os.Executable(); err == nil {
+		exeDir := filepath.Dir(exePath)
+		candidates = append(candidates, filepath.Join(exeDir, binName))
+		candidates = append(candidates, filepath.Join(exeDir, "bin", binName))
+		candidates = append(candidates, filepath.Join(exeDir, "tools", binName))
+	}
+
+	// 3. Current working directory
+	candidates = append(candidates, filepath.Join(".", binName))
+	candidates = append(candidates, filepath.Join("bin", binName))
+	candidates = append(candidates, filepath.Join("tools", binName))
+
+	// 4. System PATH
 	if path, err := exec.LookPath(binName); err == nil {
 		candidates = append(candidates, path)
 	}
 
-	// 3. Cache directory
+	// 5. Cache directory
 	if cacheDir, err := os.UserCacheDir(); err == nil {
 		cachedBin := filepath.Join(cacheDir, "kykloi", "bin", binName)
 		candidates = append(candidates, cachedBin)

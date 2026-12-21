@@ -189,7 +189,7 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 		currentCanonicals[f.CanonicalFilename] = struct{}{}
 	}
 
-	dirtyLinks := make(map[string][]ledger.LinkRecord)
+	allLinks := make(map[string][]ledger.LinkRecord)
 	metaMap := make(map[string]vault.NoteMetadata)
 	for _, f := range scanResult.Files {
 		if f.IsMedia {
@@ -201,6 +201,9 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 			parsed, err := vault.ParseNote(string(content), f.Stem)
 			if err == nil {
 				metaMap[f.CanonicalFilename] = parsed.Metadata
+				extractedLinks := graph.ParseMarkdownLinks(string(content), f.CanonicalFilename)
+				allLinks[f.CanonicalFilename] = graph.ToLinkRecords(extractedLinks, canonicalToRel, currentCanonicals)
+
 				if db != nil && !opts.DryRun {
 					_ = db.UpsertDocMetadata(ledger.DocMetadataRecord{
 						CanonicalFilename: f.CanonicalFilename,
@@ -209,15 +212,53 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 						Keywords:          parsed.Metadata.Keywords,
 						HasCitations:      parsed.Metadata.HasCitations,
 					})
-
-					extractedLinks := graph.ParseMarkdownLinks(string(content), f.CanonicalFilename)
-					dirtyLinks[f.CanonicalFilename] = graph.ToLinkRecords(extractedLinks, canonicalToRel, currentCanonicals)
 				}
 			}
 		}
 	}
-	if db != nil && !opts.DryRun && len(dirtyLinks) > 0 {
-		_ = db.ReplaceLinksBatch(dirtyLinks)
+	if db != nil && !opts.DryRun && len(allLinks) > 0 {
+		_ = db.ReplaceLinksBatch(allLinks)
+	}
+
+	type backlinkRef struct {
+		relHTML string
+		title   string
+	}
+	inboundMap := make(map[string][]backlinkRef)
+	seenRefs := make(map[string]map[string]struct{})
+
+	for sourceCanonical, links := range allLinks {
+		sourceMeta := metaMap[sourceCanonical]
+		sourceTitle := sourceMeta.Title
+		if sourceTitle == "" {
+			sourceTitle = vault.TitleFromStem(strings.TrimSuffix(sourceCanonical, filepath.Ext(sourceCanonical)))
+		}
+
+		sourceRel := canonicalToRel[sourceCanonical]
+		sourceRelHTML := strings.TrimSuffix(sourceRel, filepath.Ext(sourceRel)) + ".html"
+
+		for _, l := range links {
+			if l.IsBroken || l.IsImage {
+				continue
+			}
+			target := l.TargetCanonical
+			if seenRefs[target] == nil {
+				seenRefs[target] = make(map[string]struct{})
+			}
+			if _, seen := seenRefs[target][sourceCanonical]; !seen {
+				seenRefs[target][sourceCanonical] = struct{}{}
+				inboundMap[target] = append(inboundMap[target], backlinkRef{
+					relHTML: sourceRelHTML,
+					title:   sourceTitle,
+				})
+			}
+		}
+	}
+
+	for _, refs := range inboundMap {
+		sort.Slice(refs, func(i, j int) bool {
+			return refs[i].title < refs[j].title
+		})
 	}
 
 	existingArtifacts := make(map[string]ledger.BuildArtifactRecord)
@@ -291,15 +332,16 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 
 	// 9. Markdown compilation tasks dispatch
 	type compileTask struct {
-		file         vault.ScannedFile
-		dstRel       string
-		srcAbs       string
-		dstAbs       string
-		relativeRoot string
-		docTitle     string
-		hasCitations bool
-		customBib    string
-		customCSL    string
+		file          vault.ScannedFile
+		dstRel        string
+		srcAbs        string
+		dstAbs        string
+		relativeRoot  string
+		docTitle      string
+		hasCitations  bool
+		customBib     string
+		customCSL     string
+		backlinksHTML string
 	}
 
 	var tasks []compileTask
@@ -341,16 +383,30 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 			customCSL = meta.CSL
 		}
 
+		var backlinksHTML string
+		if refs, ok := inboundMap[f.CanonicalFilename]; ok && len(refs) > 0 {
+			currentHTMLRel := strings.TrimSuffix(f.RelPath, f.Ext) + ".html"
+			var sb strings.Builder
+			sb.WriteString("<ul>\n")
+			for _, ref := range refs {
+				relLink := graph.ComputeRelativeLink(currentHTMLRel, ref.relHTML)
+				sb.WriteString(fmt.Sprintf(`  <li><a href="%s">%s</a></li>`+"\n", html.EscapeString(relLink), html.EscapeString(ref.title)))
+			}
+			sb.WriteString("</ul>")
+			backlinksHTML = sb.String()
+		}
+
 		tasks = append(tasks, compileTask{
-			file:         f,
-			dstRel:       dstRel,
-			srcAbs:       filepath.Join(v.ContentDir(), filepath.FromSlash(f.RelPath)),
-			dstAbs:       dstAbs,
-			relativeRoot: relRoot,
-			docTitle:     title,
-			hasCitations: hasCites,
-			customBib:    customBib,
-			customCSL:    customCSL,
+			file:          f,
+			dstRel:        dstRel,
+			srcAbs:        filepath.Join(v.ContentDir(), filepath.FromSlash(f.RelPath)),
+			dstAbs:        dstAbs,
+			relativeRoot:  relRoot,
+			docTitle:      title,
+			hasCitations:  hasCites,
+			customBib:     customBib,
+			customCSL:     customCSL,
+			backlinksHTML: backlinksHTML,
 		})
 	}
 
@@ -399,6 +455,7 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 						task.hasCitations,
 						bibPath,
 						cslPath,
+						task.backlinksHTML,
 						task.file.IsSecure,
 						passphrase,
 					)
@@ -495,6 +552,7 @@ func compileMarkdownFile(
 	relativeRoot, docTitle, brandText, titlePrefix string,
 	hasCitations bool,
 	bibPath, cslPath string,
+	backlinksHTML string,
 	isSecure bool,
 	passphrase string,
 ) error {
@@ -518,6 +576,9 @@ func compileMarkdownFile(
 		}
 		if titlePrefix != "" {
 			args = append(args, "-V", fmt.Sprintf("title-prefix=%s", titlePrefix))
+		}
+		if backlinksHTML != "" {
+			args = append(args, "-V", fmt.Sprintf("backlinks_html=%s", backlinksHTML))
 		}
 		if hasCitations || bibPath != "" {
 			args = append(args, "--citeproc")
@@ -582,6 +643,9 @@ func compileMarkdownFile(
 	}
 	if titlePrefix != "" {
 		envelopeArgs = append(envelopeArgs, "-V", fmt.Sprintf("title-prefix=%s", titlePrefix))
+	}
+	if backlinksHTML != "" {
+		envelopeArgs = append(envelopeArgs, "-V", fmt.Sprintf("backlinks_html=%s", backlinksHTML))
 	}
 	for _, css := range cssFiles {
 		envelopeArgs = append(envelopeArgs, "--css", fmt.Sprintf("%s%s", relativeRoot, css))

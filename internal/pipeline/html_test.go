@@ -217,6 +217,15 @@ Content here.
 		t.Errorf("expected inbound link to second-doc.md in ledger links table, got %d (err: %v)", len(inbound), err)
 	}
 
+	secondHTMLPath := filepath.Join(v.DistDir(), "second-doc.html")
+	secondHTMLBytes, err := os.ReadFile(secondHTMLPath)
+	if err != nil {
+		t.Fatalf("reading second-doc.html: %v", err)
+	}
+	if !strings.Contains(string(secondHTMLBytes), `href="first-doc.html"`) || !strings.Contains(string(secondHTMLBytes), "First Architecture Document") {
+		t.Errorf("expected backlink to first-doc.html in second-doc.html footer")
+	}
+
 	// 5. Test incremental build: running Build again without changes should build 0 artifacts
 	res2, err := pipe.Build(ctx, v, db, pipeline.BuildOptions{})
 	if err != nil {
