@@ -4,6 +4,7 @@ package pipeline
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -28,6 +29,12 @@ import (
 )
 
 var tagSplitRegex = regexp.MustCompile(`[,;\s]+`)
+
+// BacklinkItem represents an inbound reference for Pandoc template iteration ($for(backlinks)$).
+type BacklinkItem struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
+}
 
 // HTMLPipeline implements the Pipeline interface for static website publishing.
 type HTMLPipeline struct{}
@@ -332,16 +339,16 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 
 	// 9. Markdown compilation tasks dispatch
 	type compileTask struct {
-		file          vault.ScannedFile
-		dstRel        string
-		srcAbs        string
-		dstAbs        string
-		relativeRoot  string
-		docTitle      string
-		hasCitations  bool
-		customBib     string
-		customCSL     string
-		backlinksHTML string
+		file         vault.ScannedFile
+		dstRel       string
+		srcAbs       string
+		dstAbs       string
+		relativeRoot string
+		docTitle     string
+		hasCitations bool
+		customBib    string
+		customCSL    string
+		backlinks    []BacklinkItem
 	}
 
 	var tasks []compileTask
@@ -383,30 +390,29 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 			customCSL = meta.CSL
 		}
 
-		var backlinksHTML string
+		var backlinks []BacklinkItem
 		if refs, ok := inboundMap[f.CanonicalFilename]; ok && len(refs) > 0 {
 			currentHTMLRel := strings.TrimSuffix(f.RelPath, f.Ext) + ".html"
-			var sb strings.Builder
-			sb.WriteString("<ul>\n")
 			for _, ref := range refs {
 				relLink := graph.ComputeRelativeLink(currentHTMLRel, ref.relHTML)
-				sb.WriteString(fmt.Sprintf(`  <li><a href="%s">%s</a></li>`+"\n", html.EscapeString(relLink), html.EscapeString(ref.title)))
+				backlinks = append(backlinks, BacklinkItem{
+					URL:   relLink,
+					Title: ref.title,
+				})
 			}
-			sb.WriteString("</ul>")
-			backlinksHTML = sb.String()
 		}
 
 		tasks = append(tasks, compileTask{
-			file:          f,
-			dstRel:        dstRel,
-			srcAbs:        filepath.Join(v.ContentDir(), filepath.FromSlash(f.RelPath)),
-			dstAbs:        dstAbs,
-			relativeRoot:  relRoot,
-			docTitle:      title,
-			hasCitations:  hasCites,
-			customBib:     customBib,
-			customCSL:     customCSL,
-			backlinksHTML: backlinksHTML,
+			file:         f,
+			dstRel:       dstRel,
+			srcAbs:       filepath.Join(v.ContentDir(), filepath.FromSlash(f.RelPath)),
+			dstAbs:       dstAbs,
+			relativeRoot: relRoot,
+			docTitle:     title,
+			hasCitations: hasCites,
+			customBib:    customBib,
+			customCSL:    customCSL,
+			backlinks:    backlinks,
 		})
 	}
 
@@ -455,7 +461,7 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 						task.hasCitations,
 						bibPath,
 						cslPath,
-						task.backlinksHTML,
+						task.backlinks,
 						task.file.IsSecure,
 						passphrase,
 					)
@@ -552,12 +558,28 @@ func compileMarkdownFile(
 	relativeRoot, docTitle, brandText, titlePrefix string,
 	hasCitations bool,
 	bibPath, cslPath string,
-	backlinksHTML string,
+	backlinks []BacklinkItem,
 	isSecure bool,
 	passphrase string,
 ) error {
 	if err := os.MkdirAll(filepath.Dir(dstAbs), 0755); err != nil {
 		return err
+	}
+
+	var metaFile string
+	if len(backlinks) > 0 {
+		metaData, err := json.Marshal(map[string]any{
+			"backlinks": backlinks,
+		})
+		if err == nil {
+			f, err := os.CreateTemp("", "kykloi-backlinks-*.json")
+			if err == nil {
+				_, _ = f.Write(metaData)
+				_ = f.Close()
+				metaFile = f.Name()
+				defer func() { _ = os.Remove(metaFile) }()
+			}
+		}
 	}
 
 	cssFiles := []string{"assets/css/pico.css", "assets/css/style.css"}
@@ -577,8 +599,8 @@ func compileMarkdownFile(
 		if titlePrefix != "" {
 			args = append(args, "-V", fmt.Sprintf("title-prefix=%s", titlePrefix))
 		}
-		if backlinksHTML != "" {
-			args = append(args, "-V", fmt.Sprintf("backlinks_html=%s", backlinksHTML))
+		if metaFile != "" {
+			args = append(args, "--metadata-file", metaFile)
 		}
 		if hasCitations || bibPath != "" {
 			args = append(args, "--citeproc")
@@ -644,8 +666,8 @@ func compileMarkdownFile(
 	if titlePrefix != "" {
 		envelopeArgs = append(envelopeArgs, "-V", fmt.Sprintf("title-prefix=%s", titlePrefix))
 	}
-	if backlinksHTML != "" {
-		envelopeArgs = append(envelopeArgs, "-V", fmt.Sprintf("backlinks_html=%s", backlinksHTML))
+	if metaFile != "" {
+		envelopeArgs = append(envelopeArgs, "--metadata-file", metaFile)
 	}
 	for _, css := range cssFiles {
 		envelopeArgs = append(envelopeArgs, "--css", fmt.Sprintf("%s%s", relativeRoot, css))

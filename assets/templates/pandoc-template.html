@@ -196,25 +196,24 @@ __KYKLOI_ENCRYPTED_PAYLOAD__
 
         <footer class="container">
             <hr />
-            <div class="grid">
-                <div>
-                    $for(keywords)$<a href="$relative_root$index.html?q=$keywords$" class="tag-pill">#$keywords$</a>$sep$ $endfor$
-                </div>
-                <div style="text-align: right">
-                    $if(date_edtf)$<span>$date_edtf$</span>$endif$
-                </div>
-            </div>
-            <!--
-            $if(backlinks_html)$
-            <div class="grid">
-                <div>
-                    <hr>
-                    $backlinks_html$
-                </div>
-                <div></div>
+            $if(date_edtf)$
+            <div>
+                <span style="font-weight: bold;">Date:&nbsp;</span><span>$date_edtf$</span>
             </div>
             $endif$
-            $for(include-after)$ $include-after$ $endfor$
+            $if(keywords)$
+            <div>
+                <span style="font-weight: bold;">Keywords:&nbsp;</span><br>
+                $for(keywords)$<a href="$relative_root$index.html?q=$keywords$" class="tag-pill">#$keywords$</a>$sep$ $endfor$
+            </div>
+            $endif$
+            <!--
+            $if(backlinks_html)$
+            <div>
+                <h6>Backlinks:</h6>
+                $backlinks_html$
+            </div>
+            $endif$
             -->
         </footer>
     </body>
