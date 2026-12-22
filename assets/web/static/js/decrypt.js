@@ -167,39 +167,50 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function hydrateEncryptedImages(container, password) {
     const encryptedImgs = container.querySelectorAll(
-      'img[data-encrypted-media="true"], img[src$=".enc"]'
+      'img[data-encrypted-media="true"], img[data-src], img[src$=".enc"]'
     );
 
     if (encryptedImgs.length === 0) return;
 
-    for (const img of encryptedImgs) {
-      const srcUrl = img.getAttribute("src");
-      if (!srcUrl) continue;
-
-      try {
-        const response = await fetch(srcUrl);
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} fetching ${srcUrl}`);
+    const blobUrls = [];
+    window.addEventListener(
+      "beforeunload",
+      () => {
+        for (let i = 0; i < blobUrls.length; i++) {
+          URL.revokeObjectURL(blobUrls[i]);
         }
+      },
+      { once: true }
+    );
 
-        const buffer = await response.arrayBuffer();
-        const decryptedBuffer = await decryptBinaryBlob(password, buffer);
+    await Promise.all(
+      Array.from(encryptedImgs).map(async (img) => {
+        const srcUrl = img.getAttribute("data-src") || img.getAttribute("src");
+        if (!srcUrl) return;
 
-        const mimeType = getMimeTypeFromUrl(srcUrl);
-        const blob = new Blob([decryptedBuffer], { type: mimeType });
-        const blobUrl = URL.createObjectURL(blob);
+        try {
+          const response = await fetch(srcUrl);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status} fetching ${srcUrl}`);
+          }
 
-        img.onload = () => {
-          URL.revokeObjectURL(blobUrl);
-        };
+          const buffer = await response.arrayBuffer();
+          const decryptedBuffer = await decryptBinaryBlob(password, buffer);
 
-        img.src = blobUrl;
-        img.removeAttribute("data-encrypted-media");
-      } catch (mediaErr) {
-        console.error(`[Kykloi] Failed to decrypt blob (${srcUrl}):`, mediaErr);
-        img.alt = `[Decryption error: ${img.alt || "image"}]`;
-      }
-    }
+          const mimeType = getMimeTypeFromUrl(srcUrl);
+          const blob = new Blob([decryptedBuffer], { type: mimeType });
+          const blobUrl = URL.createObjectURL(blob);
+          blobUrls.push(blobUrl);
+
+          img.src = blobUrl;
+          img.removeAttribute("data-src");
+          img.removeAttribute("data-encrypted-media");
+        } catch (mediaErr) {
+          console.error(`[Kykloi] Failed to decrypt blob (${srcUrl}):`, mediaErr);
+          img.alt = `[Decryption error: ${img.alt || "image"}]`;
+        }
+      })
+    );
   }
 
   form.addEventListener("submit", async (e) => {

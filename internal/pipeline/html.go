@@ -629,6 +629,7 @@ func compileMarkdownFile(
 		"--defaults", staged.DefaultsYAML,
 		"--lua-filter", staged.LuaFilter,
 		fmt.Sprintf("--math-method=katex:%sassets/katex/", relativeRoot),
+		"-M", "is_secure=true",
 	}
 	if hasCitations || bibPath != "" {
 		bodyArgs = append(bodyArgs, "--citeproc")
