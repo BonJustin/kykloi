@@ -1,18 +1,7 @@
-local is_secure = false
+local is_secure = os.getenv("KYKLOI_SECURE_BUILD") == "1"
 
 local function is_external(url)
   return url:match("^%a+://") ~= nil or url:match("^//") ~= nil or url:match("^mailto:") ~= nil
-end
-
-function Meta(meta)
-  if meta.is_secure ~= nil then
-    if meta.is_secure == true or meta.is_secure == "true" or tostring(meta.is_secure) == "true" then
-      is_secure = true
-    elseif type(meta.is_secure) == "table" and meta.is_secure.text == "true" then
-      is_secure = true
-    end
-  end
-  return meta
 end
 
 function Link(el)
@@ -59,10 +48,9 @@ function Image(el)
 
   if not path:match("%.enc$") then
     path = path .. ".enc"
+    el.src = path .. separator .. suffix
   end
 
-  el.attributes["data-src"] = path .. separator .. suffix
   el.attributes["data-encrypted-media"] = "true"
-  el.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3C/svg%3E"
   return el
 end

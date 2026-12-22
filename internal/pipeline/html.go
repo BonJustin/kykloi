@@ -629,7 +629,6 @@ func compileMarkdownFile(
 		"--defaults", staged.DefaultsYAML,
 		"--lua-filter", staged.LuaFilter,
 		fmt.Sprintf("--math-method=katex:%sassets/katex/", relativeRoot),
-		"-M", "is_secure=true",
 	}
 	if hasCitations || bibPath != "" {
 		bodyArgs = append(bodyArgs, "--citeproc")
@@ -642,6 +641,7 @@ func compileMarkdownFile(
 	}
 
 	bodyCmd := exec.CommandContext(ctx, pandocBin, bodyArgs...)
+	bodyCmd.Env = append(os.Environ(), "KYKLOI_SECURE_BUILD=1")
 	bodyOut, err := bodyCmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("compiling secure body: %w: %s", err, string(bodyOut))
