@@ -45,17 +45,20 @@ type StagedAssets struct {
 
 // ResolvePandoc locates and verifies an operational Pandoc executable.
 // Priority:
-//  1. KYKLOI_PANDOC environment variable
+//  1. KYKLOI_PANDOC environment variable override
 //  2. Portable/adjacent to current executable (e.g. flash drive bundle: exeDir/pandoc, exeDir/bin/pandoc, exeDir/tools/pandoc)
-//  3. Current working directory (./pandoc, ./bin/pandoc, ./tools/pandoc)
-//  4. Host system PATH (exec.LookPath)
-//  5. Pinned cache directory: <UserCacheDir>/kykloi/bin/pandoc
+//  3. Pinned toolchain cache (<UserCacheDir>/kykloi/toolchain/pandoc-<version>/pandoc)
+//  4. Deterministic acquisition of pinned Pandoc (download, SHA-256 verification, atomic install)
+//  5. Current working directory (./pandoc, ./bin/pandoc, ./tools/pandoc)
+//  6. Host system PATH (exec.LookPath)
 func ResolvePandoc() (string, error) {
-	var candidates []string
-
 	// 1. Environment variable override
 	if env := strings.TrimSpace(os.Getenv(EnvPandocBinary)); env != "" {
-		candidates = append(candidates, env)
+		if abs, err := filepath.Abs(env); err == nil {
+			if _, _, _, ok, err := ProbePandocVersion(abs); err == nil && ok {
+				return abs, nil
+			}
+		}
 	}
 
 	binName := "pandoc"
@@ -66,29 +69,37 @@ func ResolvePandoc() (string, error) {
 	// 2. Portable/adjacent to running executable (USB drive root or USB bin/ folder)
 	if exePath, err := os.Executable(); err == nil {
 		exeDir := filepath.Dir(exePath)
-		candidates = append(candidates, filepath.Join(exeDir, binName))
-		candidates = append(candidates, filepath.Join(exeDir, "bin", binName))
-		candidates = append(candidates, filepath.Join(exeDir, "tools", binName))
+		for _, sub := range []string{"", "bin", "tools"} {
+			candidate := filepath.Join(exeDir, sub, binName)
+			if _, err := os.Stat(candidate); err == nil {
+				if _, _, _, ok, probeErr := ProbePandocVersion(candidate); probeErr == nil && ok {
+					return candidate, nil
+				}
+			}
+		}
 	}
 
-	// 3. Current working directory
-	candidates = append(candidates, filepath.Join(".", binName))
-	candidates = append(candidates, filepath.Join("bin", binName))
-	candidates = append(candidates, filepath.Join("tools", binName))
+	// 3 & 4. Pinned toolchain cache and deterministic acquisition
+	if pinnedBin, err := EnsurePinnedPandoc(); err == nil {
+		return pinnedBin, nil
+	}
 
-	// 4. System PATH
+	// 5 & 6. Fallback candidates: working directory, legacy cache, or system PATH
+	var fallbackCandidates []string
+	fallbackCandidates = append(fallbackCandidates, filepath.Join(".", binName))
+	fallbackCandidates = append(fallbackCandidates, filepath.Join("bin", binName))
+	fallbackCandidates = append(fallbackCandidates, filepath.Join("tools", binName))
+
 	if path, err := exec.LookPath(binName); err == nil {
-		candidates = append(candidates, path)
+		fallbackCandidates = append(fallbackCandidates, path)
 	}
 
-	// 5. Cache directory
 	if cacheDir, err := os.UserCacheDir(); err == nil {
-		cachedBin := filepath.Join(cacheDir, "kykloi", "bin", binName)
-		candidates = append(candidates, cachedBin)
+		fallbackCandidates = append(fallbackCandidates, filepath.Join(cacheDir, "kykloi", "bin", binName))
 	}
 
 	var probedErrors []string
-	for _, c := range candidates {
+	for _, c := range fallbackCandidates {
 		abs, err := filepath.Abs(c)
 		if err != nil {
 			continue

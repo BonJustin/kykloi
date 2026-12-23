@@ -207,16 +207,14 @@ __KYKLOI_ENCRYPTED_PAYLOAD__
                 $for(keywords)$<a href="$relative_root$index.html?q=$keywords$" class="tag-pill">#$keywords$</a>$sep$ $endfor$
             </div>
             $endif$
-            <!--
             $if(backlinks)$
             <div>
                 <span style="font-weight: bold;">Backlinks:&nbsp;</span><br>
                 $for(backlinks)$
-                    <a href="$backlinks.url$>$backlinks.title$</a><br>
+                    <a href="$backlinks.url$">$backlinks.title$</a><br>
                 $endfor$
             </div>
             $endif$
-            -->
         </footer>
     </body>
 </html>
