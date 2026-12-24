@@ -206,6 +206,21 @@ kykloi backup
 kykloi backup --name "archive-2026.zip"
 ```
 
+### `kykloi vault`
+
+Inspects or configures the global default vault (`~/.config/kykloi/config.yaml`).
+
+```bash
+# Display the active vault root and resolution source:
+kykloi vault
+
+# Pin a default vault so you can run commands from any working directory:
+kykloi vault pin /path/to/my-vault
+
+# Unpin the default vault:
+kykloi vault unpin
+```
+
 ---
 
 ## Development & Automated Releases

@@ -211,9 +211,9 @@ func TestFindVaultUpward(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found := vault.FindVaultUpward(childDir)
-	if found != parentDir {
-		t.Errorf("expected %q, got %q", parentDir, found)
+	found, ok := vault.FindVaultUpward(childDir)
+	if !ok || found != parentDir {
+		t.Errorf("expected (%q, true), got (%q, %v)", parentDir, found, ok)
 	}
 
 	_ = os.Remove(metaDir)
@@ -224,17 +224,17 @@ func TestFindVaultUpward(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found = vault.FindVaultUpward(childDir)
-	if found != parentDir {
-		t.Errorf("expected %q, got %q", parentDir, found)
+	found, ok = vault.FindVaultUpward(childDir)
+	if !ok || found != parentDir {
+		t.Errorf("expected (%q, true), got (%q, %v)", parentDir, found, ok)
 	}
 
 	_ = os.Remove(contentDir)
 
-	// Case 3: Neither exists anywhere, falls back to childDir
-	found = vault.FindVaultUpward(childDir)
-	if found != childDir {
-		t.Errorf("expected fallback to %q, got %q", childDir, found)
+	// Case 3: Neither exists anywhere, returns ("", false)
+	_, ok = vault.FindVaultUpward(childDir)
+	if ok {
+		t.Errorf("expected ok=false for non-vault directory, got ok=true")
 	}
 }
 

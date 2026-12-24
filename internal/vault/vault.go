@@ -3,12 +3,18 @@
 package vault
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+)
+
+var (
+	// ErrVaultNotFound is returned when no vault root can be determined.
+	ErrVaultNotFound = errors.New("no Kykloi vault found; specify --vault <path>, set KYKLOI_VAULT, or pin a default vault")
 )
 
 const (
@@ -94,7 +100,8 @@ func Open(explicitPath string) (*Vault, error) {
 //  1. explicitPath (if non-empty)
 //  2. KYKLOI_VAULT environment variable (if non-empty)
 //  3. Upward search from cwd searching for .kykloi/ or content/
-//  4. Fallback to current working directory
+//  4. Pinned default vault from global user configuration (~/.config/kykloi/config.yaml)
+//  5. ErrVaultNotFound (does NOT silently fall back to cwd)
 func ResolveRoot(explicitPath string) (string, error) {
 	if explicitPath != "" {
 		abs, err := filepath.Abs(explicitPath)
@@ -127,17 +134,26 @@ func ResolveRoot(explicitPath string) (string, error) {
 	}
 
 	cwd, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("getting current working directory: %w", err)
+	if err == nil {
+		if root, found := FindVaultUpward(cwd); found {
+			return root, nil
+		}
 	}
 
-	return FindVaultUpward(cwd), nil
+	if cfg, err := LoadGlobalConfig(); err == nil && cfg.DefaultVault != "" {
+		info, err := os.Stat(cfg.DefaultVault)
+		if err == nil && info.IsDir() {
+			return cfg.DefaultVault, nil
+		}
+	}
+
+	return "", ErrVaultNotFound
 }
 
 // FindVaultUpward traverses upward from startDir seeking a directory containing
-// either .kykloi/ or content/. If neither is found up to filesystem root,
-// it returns filepath.Clean(startDir).
-func FindVaultUpward(startDir string) string {
+// either .kykloi/ or content/. Returns the directory path and true if found,
+// or ("", false) if neither exists up to the filesystem root.
+func FindVaultUpward(startDir string) (string, bool) {
 	curr, err := filepath.Abs(startDir)
 	if err != nil {
 		curr = filepath.Clean(startDir)
@@ -148,7 +164,7 @@ func FindVaultUpward(startDir string) string {
 		contentPath := filepath.Join(curr, ContentDirName)
 
 		if isDirectory(metaPath) || isDirectory(contentPath) {
-			return curr
+			return curr, true
 		}
 
 		parent := filepath.Dir(curr)
@@ -159,12 +175,7 @@ func FindVaultUpward(startDir string) string {
 		curr = parent
 	}
 
-	// Fallback to start directory
-	absStart, err := filepath.Abs(startDir)
-	if err != nil {
-		return filepath.Clean(startDir)
-	}
-	return absStart
+	return "", false
 }
 
 // LoadConfig reads .kykloi/kykloi.yaml from vaultRoot.

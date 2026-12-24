@@ -169,3 +169,42 @@ func TestCLI_BuildAndServe(t *testing.T) {
 		t.Fatalf("serve failed: %v", err)
 	}
 }
+
+func TestCLI_VaultCmd(t *testing.T) {
+	fakeConfigDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", fakeConfigDir)
+	t.Setenv("KYKLOI_VAULT", "")
+
+	tmpVault := t.TempDir()
+
+	// 1. Pin vault
+	if err := run([]string{"vault", "pin", tmpVault}); err != nil {
+		t.Fatalf("vault pin failed: %v", err)
+	}
+
+	// 2. Query vault path
+	if err := run([]string{"vault", "path"}); err != nil {
+		t.Fatalf("vault path failed: %v", err)
+	}
+
+	// 3. New should succeed without --vault flag because default vault is pinned
+	if err := run([]string{"new", "Pinned Note"}); err != nil {
+		t.Fatalf("new note in pinned vault failed: %v", err)
+	}
+
+	// 4. Unpin vault
+	if err := run([]string{"vault", "unpin"}); err != nil {
+		t.Fatalf("vault unpin failed: %v", err)
+	}
+
+	// 5. In a non-vault directory without default or flags, build should fail safely
+	emptyDir := t.TempDir()
+	origWd, _ := os.Getwd()
+	defer os.Chdir(origWd)
+	_ = os.Chdir(emptyDir)
+
+	err := run([]string{"build", "--dry-run"})
+	if err == nil {
+		t.Fatal("expected build to fail in non-vault directory without default, got nil")
+	}
+}

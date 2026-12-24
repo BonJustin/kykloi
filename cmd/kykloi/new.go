@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/term"
 
 	"github.com/BonJustin/kykloi/internal/vault"
 )
@@ -37,7 +40,14 @@ func runNew(vaultRoot string, args []string) error {
 
 	v, err := vault.Open(vaultRoot)
 	if err != nil {
-		return fmt.Errorf("resolving vault: %w", err)
+		if errors.Is(err, vault.ErrVaultNotFound) && term.IsTerminal(int(os.Stdin.Fd())) {
+			v, err = promptAndInitVault()
+			if err != nil {
+				return err
+			}
+		} else {
+			return fmt.Errorf("resolving vault: %w", err)
+		}
 	}
 
 	if err := v.EnsureDirs(); err != nil {
@@ -68,4 +78,51 @@ func runNew(vaultRoot string, args []string) error {
 
 	fmt.Printf("Created: content/%s\n", relPath)
 	return nil
+}
+
+func promptAndInitVault() (*vault.Vault, error) {
+	reader := bufio.NewReader(os.Stdin)
+
+	cwd, _ := os.Getwd()
+	fmt.Printf("No Kykloi vault found.\nEnter path to vault directory [%s]: ", cwd)
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return nil, fmt.Errorf("reading input: %w", err)
+	}
+	chosenPath := strings.TrimSpace(input)
+	if chosenPath == "" {
+		chosenPath = cwd
+	}
+
+	if strings.HasPrefix(chosenPath, "~/") || chosenPath == "~" {
+		if home, err := os.UserHomeDir(); err == nil {
+			if chosenPath == "~" {
+				chosenPath = home
+			} else {
+				chosenPath = filepath.Join(home, chosenPath[2:])
+			}
+		}
+	}
+
+	absPath, err := filepath.Abs(chosenPath)
+	if err != nil {
+		return nil, fmt.Errorf("resolving path %q: %w", chosenPath, err)
+	}
+
+	if err := os.MkdirAll(absPath, 0755); err != nil {
+		return nil, fmt.Errorf("creating directory %q: %w", absPath, err)
+	}
+
+	fmt.Print("Remember this as your default vault? [Y/n]: ")
+	pinInput, _ := reader.ReadString('\n')
+	pinChoice := strings.TrimSpace(strings.ToLower(pinInput))
+	if pinChoice == "" || pinChoice == "y" || pinChoice == "yes" {
+		if err := vault.SetDefaultVault(absPath); err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: failed to save default vault: %v\n", err)
+		} else {
+			fmt.Printf("Pinned default vault to %s\n", absPath)
+		}
+	}
+
+	return vault.Open(absPath)
 }

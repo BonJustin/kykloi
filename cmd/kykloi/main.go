@@ -36,6 +36,7 @@ Subcommands:
   normalize   Sanitize filenames to canonical UIDs and heal relative links in-place
   build       Compile static website and client search index (under construction)
   serve       Launch local preview server with byte-range support (under construction)
+  vault       Manage default vault configuration (path, pin, unpin)
   version     Display engine version information
   help        Display this help message
 
@@ -127,6 +128,9 @@ func runContext(ctx context.Context, args []string) error {
 
 	case "serve":
 		return runServe(ctx, vaultFlag, subArgs)
+
+	case "vault":
+		return runVaultCmd(vaultFlag, subArgs)
 
 	default:
 		return fmt.Errorf("unknown subcommand %q (run 'kykloi help' for usage)", subcmd)
