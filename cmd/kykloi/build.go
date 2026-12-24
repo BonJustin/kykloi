@@ -4,7 +4,12 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
+
+	"golang.org/x/term"
 
 	"github.com/BonJustin/kykloi/internal/ledger"
 	"github.com/BonJustin/kykloi/internal/pipeline"
@@ -42,6 +47,22 @@ func runBuild(vaultRoot string, args []string) error {
 	}
 	defer db.Close()
 
+	// 1. Fall back to environment variable if flag was omitted
+	if *passphrase == "" {
+		*passphrase = strings.TrimSpace(os.Getenv("KYKLOI_PASSPHRASE"))
+	}
+
+	// 2. If still empty, not dry-run, secure notes exist, and connected to terminal: prompt securely
+	if *passphrase == "" && !*dryRun && hasSecureContent(v.ContentDir()) && term.IsTerminal(int(os.Stdin.Fd())) {
+		fmt.Print("Enter passphrase for /secure/ notes: ")
+		bytePass, err := term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Println()
+		if err != nil {
+			return fmt.Errorf("reading passphrase: %w", err)
+		}
+		*passphrase = strings.TrimSpace(string(bytePass))
+	}
+
 	pipe := pipeline.NewHTMLPipeline()
 	opts := pipeline.BuildOptions{
 		Clean:      *clean,
@@ -67,4 +88,19 @@ func runBuild(vaultRoot string, args []string) error {
 	fmt.Printf("Output: %s\n", v.DistDir())
 
 	return nil
+}
+
+func hasSecureContent(contentDir string) bool {
+	var found bool
+	_ = filepath.WalkDir(contentDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || found {
+			return nil
+		}
+		if d.IsDir() && strings.EqualFold(d.Name(), "secure") && path != contentDir {
+			found = true
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	return found
 }

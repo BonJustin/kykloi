@@ -178,8 +178,15 @@ Compiles static HTML, assets, and client-side SQLite FTS5 search index to `dist/
 kykloi build
 
 # If the vault contains encrypted notes in /secure/:
+# 1. Interactive terminal: prompts securely with masked input
+kykloi build
+
+# 2. Automation & CI: set KYKLOI_PASSPHRASE
+export KYKLOI_PASSPHRASE="my-passphrase"
+kykloi build
+
+# 3. Explicit command flag
 kykloi build --password "my-passphrase"
-# or export KYKLOI_ENCRYPT_KEY="my-passphrase"
 ```
 
 ### `kykloi serve`

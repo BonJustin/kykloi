@@ -156,10 +156,10 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 
 	passphrase := opts.Passphrase
 	if passphrase == "" && hasSecure {
-		passphrase = strings.TrimSpace(os.Getenv("KYKLOI_ENCRYPT_KEY"))
+		passphrase = strings.TrimSpace(os.Getenv("KYKLOI_PASSPHRASE"))
 	}
 	if hasSecure && passphrase == "" && !opts.DryRun {
-		return nil, errors.New("passphrase required for /secure/ notes; provide via options or set KYKLOI_ENCRYPT_KEY")
+		return nil, errors.New("passphrase required for /secure/ notes; provide via options, KYKLOI_PASSPHRASE, or prompt")
 	}
 
 	var keyFingerprint string
