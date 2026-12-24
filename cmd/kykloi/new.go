@@ -28,14 +28,50 @@ func runNew(vaultRoot string, args []string) error {
 	}
 
 	remaining := fs.Args()
-	if len(remaining) == 0 {
-		return errors.New("usage: kykloi new [flags] <title>")
+	var title string
+	if len(remaining) > 0 {
+		title = strings.TrimSpace(strings.Join(remaining, " "))
 	}
 
-	title := strings.Join(remaining, " ")
-	title = strings.TrimSpace(title)
+	// If title was omitted, prompt interactively if running in a terminal
 	if title == "" {
-		return errors.New("note title cannot be empty")
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			return errors.New("usage: kykloi new [flags] <title>")
+		}
+
+		reader := bufio.NewReader(os.Stdin)
+
+		// 1. Prompt for title
+		fmt.Print("Note title: ")
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return fmt.Errorf("reading note title: %w", err)
+		}
+		title = strings.TrimSpace(line)
+		if title == "" {
+			return errors.New("note title cannot be empty")
+		}
+
+		// 2. Prompt for subdirectory (if not already set via -d flag)
+		if *subDir == "" {
+			fmt.Print("Subdirectory inside content/ [none]: ")
+			line, err = reader.ReadString('\n')
+			if err == nil {
+				*subDir = strings.TrimSpace(line)
+			}
+		}
+
+		// 3. Prompt for secure (if not already set via -s flag)
+		if !*isSecure {
+			fmt.Print("Mark as secure? [y/N]: ")
+			line, err = reader.ReadString('\n')
+			if err == nil {
+				ans := strings.ToLower(strings.TrimSpace(line))
+				if ans == "y" || ans == "yes" {
+					*isSecure = true
+				}
+			}
+		}
 	}
 
 	v, err := vault.Open(vaultRoot)

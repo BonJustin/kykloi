@@ -70,7 +70,12 @@ func TestCLI_NewAndBackup(t *testing.T) {
 		t.Errorf("expected title in frontmatter, got:\n%s", string(noteContent))
 	}
 
-	// 2. Run backup
+	// 2. Calling 'new' without title in non-interactive mode should fail with usage
+	if err := run([]string{"--vault", tmpVault, "new"}); err == nil {
+		t.Fatal("expected error when running 'new' without title non-interactively, got nil")
+	}
+
+	// 3. Run backup
 	err = run([]string{"backup", "--vault", tmpVault, "--name", "first-backup.zip"})
 	if err != nil {
 		t.Fatalf("failed to run 'backup': %v", err)

@@ -137,7 +137,10 @@ Global Flags:
 Scaffolds a new note with YAML frontmatter and timestamp UID.
 
 ```bash
-# Standard note: content/YYYYMMDDHHMMSS-project-plan.md
+# Interactive creation (prompts for title, subdirectory, and secure status):
+kykloi new
+
+# Direct creation: content/YYYYMMDDHHMMSS-project-plan.md
 kykloi new "Project Plan"
 
 # Note without timestamp prefix: content/project-plan.md
