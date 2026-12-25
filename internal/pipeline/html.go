@@ -92,7 +92,7 @@ func (p *HTMLPipeline) Build(ctx context.Context, v *vault.Vault, db *ledger.DB,
 	}
 
 	// 2. Stage embedded Pandoc templates and Lua filter
-	staged, err := StagePandocAssets("")
+	staged, err := StagePandocAssets(v.MetaDir())
 	if err != nil {
 		return nil, fmt.Errorf("staging pandoc assets: %w", err)
 	}
@@ -572,7 +572,7 @@ func compileMarkdownFile(
 			"backlinks": backlinks,
 		})
 		if err == nil {
-			f, err := os.CreateTemp("", "kykloi-backlinks-*.json")
+			f, err := os.CreateTemp(staged.StagingDir, "kykloi-backlinks-*.json")
 			if err == nil {
 				_, _ = f.Write(metaData)
 				_ = f.Close()
