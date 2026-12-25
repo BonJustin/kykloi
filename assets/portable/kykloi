@@ -1,0 +1,74 @@
+#!/usr/bin/env sh
+set -e
+
+# Resolve absolute path to the portable drive root
+DRIVE_ROOT="$(cd "$(dirname "$0")" && pwd)"
+
+# Detect operating system
+OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+case "$OS" in
+  linux*)  OS="linux" ;;
+  darwin*) OS="darwin" ;;
+  *)
+    echo "Error: Unsupported operating system: $OS" >&2
+    exit 1
+    ;;
+esac
+
+# Detect CPU architecture
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64|amd64)  ARCH="amd64" ;;
+  aarch64|arm64) ARCH="arm64" ;;
+  *)
+    echo "Error: Unsupported CPU architecture: $ARCH" >&2
+    exit 1
+    ;;
+esac
+
+SOURCE_DIR="$DRIVE_ROOT/.tools/${OS}-${ARCH}"
+if [ ! -f "$SOURCE_DIR/kykloi" ]; then
+  echo "Error: Kykloi binary for ${OS}-${ARCH} not found in $SOURCE_DIR" >&2
+  exit 1
+fi
+
+# Test whether direct binary execution is permitted on this mount (checking for 'noexec')
+TEST_EXEC=0
+if [ -x "$SOURCE_DIR/kykloi" ] && "$SOURCE_DIR/kykloi" version >/dev/null 2>&1; then
+  TEST_EXEC=1
+fi
+
+if [ "$TEST_EXEC" -eq 1 ]; then
+  RUN_DIR="$SOURCE_DIR"
+else
+  # Drive is mounted 'noexec' or permissions are restricted.
+  # Fall back to staging binaries in a secure host temporary directory.
+  RUN_DIR="${TMPDIR:-/tmp}/kykloi-${OS}-${ARCH}-$$"
+  mkdir -p "$RUN_DIR"
+  cp "$SOURCE_DIR/kykloi" "$RUN_DIR/kykloi"
+  if [ -f "$SOURCE_DIR/pandoc" ]; then
+    cp "$SOURCE_DIR/pandoc" "$RUN_DIR/pandoc"
+  fi
+  chmod 700 "$RUN_DIR/kykloi" "$RUN_DIR/pandoc" 2>/dev/null || true
+  trap 'rm -rf "$RUN_DIR"' EXIT INT TERM
+fi
+
+# Remove macOS Gatekeeper quarantine flags if on Darwin
+if [ "$OS" = "darwin" ]; then
+  xattr -d com.apple.quarantine "$RUN_DIR/kykloi" 2>/dev/null || true
+  if [ -f "$RUN_DIR/pandoc" ]; then
+    xattr -d com.apple.quarantine "$RUN_DIR/pandoc" 2>/dev/null || true
+  fi
+fi
+
+# Point to matching bundled Pandoc
+if [ -f "$RUN_DIR/pandoc" ]; then
+  export KYKLOI_PANDOC="$RUN_DIR/pandoc"
+fi
+
+# Default vault root to drive root if not explicitly set
+if [ -z "$KYKLOI_VAULT" ]; then
+  export KYKLOI_VAULT="$DRIVE_ROOT"
+fi
+
+exec "$RUN_DIR/kykloi" "$@"

@@ -132,3 +132,30 @@ func TestVerifyPandocBinary_Mock(t *testing.T) {
 		t.Errorf("expected invalid mock to fail verification, got nil")
 	}
 }
+
+func TestEnsurePandocForPlatform(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// 1. Unsupported platform
+	if _, err := pipeline.EnsurePandocForPlatform("unsupported-os-arch", tmpDir); err == nil {
+		t.Errorf("expected error for unsupported platform, got nil")
+	}
+
+	// 2. Existing binary for non-host platform (windows-amd64)
+	winDir := filepath.Join(tmpDir, "win")
+	if err := os.MkdirAll(winDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	winExe := filepath.Join(winDir, "pandoc.exe")
+	if err := os.WriteFile(winExe, []byte("mock-win-pandoc"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	resPath, err := pipeline.EnsurePandocForPlatform("windows-amd64", winDir)
+	if err != nil {
+		t.Fatalf("expected existing binary to succeed, got: %v", err)
+	}
+	if resPath != winExe {
+		t.Errorf("expected %s, got %s", winExe, resPath)
+	}
+}

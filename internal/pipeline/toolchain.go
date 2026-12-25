@@ -98,56 +98,79 @@ func GetPinnedPandocDir() (string, error) {
 	return filepath.Join(cacheDir, "kykloi", "toolchain", "pandoc-"+PinnedPandocVersion), nil
 }
 
-// EnsurePinnedPandoc checks for or downloads, verifies, and installs the pinned Pandoc binary.
-func EnsurePinnedPandoc() (string, error) {
-	platformKey := CurrentPlatformKey()
+// EnsurePandocForPlatform installs and verifies Pandoc for a specific target platform into targetDir.
+func EnsurePandocForPlatform(platformKey, targetDir string) (string, error) {
 	asset, supported := PandocAssets[platformKey]
 	if !supported {
-		return "", fmt.Errorf("current platform %s is not supported in pinned pandoc manifest", platformKey)
-	}
-
-	installDir, err := GetPinnedPandocDir()
-	if err != nil {
-		return "", err
+		return "", fmt.Errorf("platform %s is not supported in pinned pandoc manifest", platformKey)
 	}
 
 	binName := "pandoc"
-	if runtime.GOOS == "windows" {
+	if strings.HasPrefix(platformKey, "windows") {
 		binName = "pandoc.exe"
 	}
 
-	finalBinPath := filepath.Join(installDir, binName)
+	finalBinPath := filepath.Join(targetDir, binName)
 
 	// 1. Check if valid binary is already cached
 	if fileExists(finalBinPath) {
-		if err := VerifyPandocBinary(finalBinPath); err == nil {
-			return finalBinPath, nil
+		if platformKey == CurrentPlatformKey() {
+			if err := VerifyPandocBinary(finalBinPath); err == nil {
+				return finalBinPath, nil
+			}
+			_ = os.Remove(finalBinPath)
+		} else {
+			if fi, err := os.Stat(finalBinPath); err == nil && fi.Size() > 0 {
+				return finalBinPath, nil
+			}
+			_ = os.Remove(finalBinPath)
 		}
-		// If verification failed (e.g. truncated file), remove and re-acquire
-		_ = os.Remove(finalBinPath)
 	}
 
-	if err := os.MkdirAll(installDir, 0755); err != nil {
-		return "", fmt.Errorf("creating toolchain directory %s: %w", installDir, err)
+	// Fast path: if targeting host platform and binary is already cached in user toolchain dir
+	if platformKey == CurrentPlatformKey() {
+		if pinnedDir, err := GetPinnedPandocDir(); err == nil && filepath.Clean(pinnedDir) != filepath.Clean(targetDir) {
+			cachedBin := filepath.Join(pinnedDir, binName)
+			if fileExists(cachedBin) && VerifyPandocBinary(cachedBin) == nil {
+				if err := os.MkdirAll(targetDir, 0755); err != nil {
+					return "", fmt.Errorf("creating directory %s: %w", targetDir, err)
+				}
+				if err := copyExecutable(cachedBin, finalBinPath); err == nil {
+					return finalBinPath, nil
+				}
+			}
+		}
+	}
+
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		return "", fmt.Errorf("creating toolchain directory %s: %w", targetDir, err)
 	}
 
 	// 2. Download archive and cryptographically verify SHA-256
 	archiveData, err := downloadArchiveWithChecksum(asset.URLs, asset.SHA256)
 	if err != nil {
-		return "", fmt.Errorf("acquiring pandoc archive: %w", err)
+		return "", fmt.Errorf("acquiring pandoc archive for %s: %w", platformKey, err)
 	}
 
 	// 3. Extract to a temp file in the same directory (enabling atomic os.Rename)
-	tmpBinPath := filepath.Join(installDir, fmt.Sprintf(".tmp_%s_%d", binName, time.Now().UnixNano()))
+	tmpBinPath := filepath.Join(targetDir, fmt.Sprintf(".tmp_%s_%d", binName, time.Now().UnixNano()))
 	if err := ExtractBinaryFromArchive(archiveData, asset, tmpBinPath); err != nil {
 		_ = os.Remove(tmpBinPath)
 		return "", fmt.Errorf("extracting binary from archive: %w", err)
 	}
 
-	// 4. Verify executable execution before finalizing
-	if err := VerifyPandocBinary(tmpBinPath); err != nil {
-		_ = os.Remove(tmpBinPath)
-		return "", fmt.Errorf("downloaded binary failed sanity check: %w", err)
+	// 4. Verify executable before finalizing
+	if platformKey == CurrentPlatformKey() {
+		if err := VerifyPandocBinary(tmpBinPath); err != nil {
+			_ = os.Remove(tmpBinPath)
+			return "", fmt.Errorf("downloaded binary failed sanity check: %w", err)
+		}
+	} else {
+		fi, err := os.Stat(tmpBinPath)
+		if err != nil || fi.Size() == 0 {
+			_ = os.Remove(tmpBinPath)
+			return "", fmt.Errorf("downloaded binary for %s is empty or invalid", platformKey)
+		}
 	}
 
 	// 5. Atomic promotion
@@ -156,7 +179,46 @@ func EnsurePinnedPandoc() (string, error) {
 		return "", fmt.Errorf("promoting binary to %s: %w", finalBinPath, err)
 	}
 
+	// Opportunistically mirror to pinned dir for subsequent fast lookups if targeting current platform
+	if platformKey == CurrentPlatformKey() {
+		if pinnedDir, err := GetPinnedPandocDir(); err == nil && filepath.Clean(pinnedDir) != filepath.Clean(targetDir) {
+			_ = os.MkdirAll(pinnedDir, 0755)
+			_ = copyExecutable(finalBinPath, filepath.Join(pinnedDir, binName))
+		}
+	}
+
 	return finalBinPath, nil
+}
+
+// EnsurePinnedPandoc checks for or downloads, verifies, and installs the pinned Pandoc binary.
+func EnsurePinnedPandoc() (string, error) {
+	installDir, err := GetPinnedPandocDir()
+	if err != nil {
+		return "", err
+	}
+	return EnsurePandocForPlatform(CurrentPlatformKey(), installDir)
+}
+
+func copyExecutable(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	if _, err := io.Copy(out, in); err != nil {
+		return err
+	}
+	if err := out.Sync(); err != nil {
+		return err
+	}
+	return os.Chmod(dst, 0755)
 }
 
 // ExtractBinaryFromArchive extracts the single pandoc executable from a tar.gz or zip archive in memory.

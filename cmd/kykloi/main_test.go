@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BonJustin/kykloi/assets"
+	"github.com/BonJustin/kykloi/internal/pipeline"
 )
 
 func TestCLI_VersionAndHelp(t *testing.T) {
@@ -211,5 +214,55 @@ func TestCLI_VaultCmd(t *testing.T) {
 	err := run([]string{"build", "--dry-run"})
 	if err == nil {
 		t.Fatal("expected build to fail in non-vault directory without default, got nil")
+	}
+}
+
+func TestCLI_Portable(t *testing.T) {
+	// 1. Dry run
+	if err := run([]string{"portable", "--dry-run"}); err != nil {
+		t.Fatalf("expected nil for portable --dry-run, got %v", err)
+	}
+
+	// 2. Unsupported platform error
+	if err := run([]string{"portable", "--platforms", "invalid-os-arch"}); err == nil {
+		t.Fatal("expected error for unsupported platform, got nil")
+	}
+
+	// 3. Stage for current platform with --skip-pandoc
+	tmpDir := t.TempDir()
+	currPlat := pipeline.CurrentPlatformKey()
+	err := run([]string{"portable", "--out", tmpDir, "--platforms", currPlat, "--skip-pandoc"})
+	if err != nil {
+		t.Fatalf("failed to stage portable bundle: %v", err)
+	}
+
+	// 4. Verify launcher scripts exist and match embedded content
+	for _, name := range []string{"kykloi", "kykloi.bat", "kykloi.ps1"} {
+		path := filepath.Join(tmpDir, name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("reading launcher %s: %v", name, err)
+		}
+		expected, err := assets.PortableScript(name)
+		if err != nil {
+			t.Fatalf("reading embedded script %s: %v", name, err)
+		}
+		if string(data) != string(expected) {
+			t.Errorf("launcher content mismatch for %s", name)
+		}
+	}
+
+	// 5. Verify Kykloi binary was staged in .tools/<currPlat>/
+	binName := "kykloi"
+	if strings.HasPrefix(currPlat, "windows") {
+		binName = "kykloi.exe"
+	}
+	stagedBin := filepath.Join(tmpDir, ".tools", currPlat, binName)
+	fi, err := os.Stat(stagedBin)
+	if err != nil {
+		t.Fatalf("staged binary not found at %s: %v", stagedBin, err)
+	}
+	if fi.Size() == 0 {
+		t.Errorf("staged binary %s is empty", stagedBin)
 	}
 }

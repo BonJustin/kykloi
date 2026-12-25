@@ -37,6 +37,7 @@ Subcommands:
   build       Compile static website and client search index (under construction)
   serve       Launch local preview server with byte-range support (under construction)
   vault       Manage default vault configuration (path, pin, unpin)
+  portable    Stage cross-platform portable distribution with launchers and Pandoc toolchains
   version     Display engine version information
   help        Display this help message
 
@@ -131,6 +132,9 @@ func runContext(ctx context.Context, args []string) error {
 
 	case "vault":
 		return runVaultCmd(vaultFlag, subArgs)
+
+	case "portable":
+		return runPortable(subArgs)
 
 	default:
 		return fmt.Errorf("unknown subcommand %q (run 'kykloi help' for usage)", subcmd)
