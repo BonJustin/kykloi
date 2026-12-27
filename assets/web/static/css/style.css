@@ -191,7 +191,7 @@ pre {
     --pico-code-background-color: rgb(26, 30.5, 40.25);
     --pico-code-color: #e6edf3;
     border: 1px solid var(--pico-muted-border-color);
-    font-size:0.7 rem;
+    font-size:0.7rem;
     line-height: 1.45;
 }
 
