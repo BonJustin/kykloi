@@ -142,6 +142,30 @@ document.addEventListener("DOMContentLoaded", () => {
       svg: "image/svg+xml",
       bmp: "image/bmp",
       ico: "image/x-icon",
+      pdf: "application/pdf",
+      zip: "application/zip",
+      tar: "application/x-tar",
+      gz: "application/gzip",
+      tgz: "application/gzip",
+      "7z": "application/x-7z-compressed",
+      rar: "application/vnd.rar",
+      bz2: "application/x-bzip2",
+      xz: "application/x-xz",
+      zst: "application/zstd",
+      csv: "text/csv",
+      tsv: "text/tab-separated-values",
+      txt: "text/plain",
+      json: "application/json",
+      xml: "application/xml",
+      epub: "application/epub+zip",
+      mp3: "audio/mpeg",
+      wav: "audio/wav",
+      flac: "audio/flac",
+      ogg: "audio/ogg",
+      m4a: "audio/mp4",
+      mp4: "video/mp4",
+      webm: "video/webm",
+      mkv: "video/x-matroska",
     };
     return mimeMap[ext] || "application/octet-stream";
   }
@@ -200,6 +224,89 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
+  function setupEncryptedMediaLinks(container, password) {
+    const encryptedLinks = container.querySelectorAll(
+      'a[data-encrypted-download="true"], a[data-encrypted-view="true"], a[href$=".enc"]'
+    );
+
+    encryptedLinks.forEach((link) => {
+      const hrefUrl = link.getAttribute("href");
+      if (!hrefUrl) return;
+
+      const isDownload =
+        link.getAttribute("data-encrypted-download") === "true" ||
+        link.hasAttribute("download");
+      const cleanFilename =
+        link.getAttribute("download") ||
+        hrefUrl
+          .split(/[?#]/)[0]
+          .replace(/\.enc$/i, "")
+          .split("/")
+          .pop() ||
+        "file";
+
+      link.addEventListener("click", async (e) => {
+        // If already decrypted and blob URL is available, allow native click action
+        if (link.dataset.decryptedUrl) {
+          return;
+        }
+
+        e.preventDefault();
+
+        if (link.dataset.decrypting === "true") {
+          return;
+        }
+        link.dataset.decrypting = "true";
+
+        const originalText = link.textContent;
+        link.textContent = `${originalText} (Decrypting...)`;
+        link.style.cursor = "wait";
+
+        try {
+          const response = await fetch(hrefUrl);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status} fetching ${hrefUrl}`);
+          }
+
+          const buffer = await response.arrayBuffer();
+          const decryptedBuffer = await decryptBinaryBlob(password, buffer);
+
+          const mimeType = getMimeTypeFromUrl(hrefUrl);
+          const blob = new Blob([decryptedBuffer], { type: mimeType });
+          const blobUrl = URL.createObjectURL(blob);
+
+          link.dataset.decryptedUrl = blobUrl;
+          link.href = blobUrl;
+          link.removeAttribute("data-encrypted-download");
+          link.removeAttribute("data-encrypted-view");
+          link.textContent = originalText;
+          link.style.cursor = "";
+          delete link.dataset.decrypting;
+
+          if (isDownload) {
+            link.setAttribute("download", cleanFilename);
+            const temp = document.createElement("a");
+            temp.href = blobUrl;
+            temp.download = cleanFilename;
+            document.body.appendChild(temp);
+            temp.click();
+            temp.remove();
+          } else {
+            link.setAttribute("target", "_blank");
+            link.setAttribute("rel", "noopener noreferrer");
+            window.open(blobUrl, "_blank", "noopener,noreferrer");
+          }
+        } catch (err) {
+          console.error(`[Kykloi] Failed to decrypt media (${hrefUrl}):`, err);
+          link.textContent = `${originalText} [Decryption Failed]`;
+          link.classList.add("decryption-error");
+          delete link.dataset.decrypting;
+          link.style.cursor = "";
+        }
+      });
+    });
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
@@ -233,6 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       renderDecryptedMath(contentContainer);
+      setupEncryptedMediaLinks(contentContainer, password);
       await hydrateEncryptedImages(contentContainer, password);
     } catch (err) {
       console.error("[Kykloi Decryption Error]:", err);

@@ -67,6 +67,20 @@ a:not([role="button"]) {
     text-decoration: none;
 }
 
+/*
+a.media-download,
+a.media-viewable {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+*/
+
+a.media-download.decryption-error,
+a.media-viewable.decryption-error {
+    color: var(--pico-color-red-500, #e53935);
+    text-decoration: line-through;
+}
+
 main ul,
 main ol {
     padding-inline-start: 1rem;

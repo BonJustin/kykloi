@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BonJustin/kykloi/internal/crypto"
 	"github.com/BonJustin/kykloi/internal/ledger"
 	"github.com/BonJustin/kykloi/internal/pipeline"
 	"github.com/BonJustin/kykloi/internal/vault"
@@ -110,7 +111,7 @@ keywords: [arch, golang]
 
 # First Architecture Document
 
-This is the body of the note. See [second note](second-doc.md).
+This is the body of the note. See [second note](second-doc.md) and [Diagram](media/diag.png) and view [Report PDF](media/report.pdf) and download [Archive ZIP](media/bundle.zip).
 `
 	if err := os.WriteFile(filepath.Join(v.ContentDir(), "first-doc.md"), []byte(note1), 0644); err != nil {
 		t.Fatal(err)
@@ -135,6 +136,12 @@ Content here.
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(mediaDir, "diag.png"), []byte("fakepng"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mediaDir, "report.pdf"), []byte("fakepdf"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mediaDir, "bundle.zip"), []byte("fakezip"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -204,6 +211,20 @@ Content here.
 	}
 	if !strings.Contains(string(firstHTMLBytes), "First Architecture Document") {
 		t.Errorf("expected document title in first-doc.html")
+	}
+	// Viewable PDF: target="_blank", class="media-viewable file-pdf", no download attribute
+	if !strings.Contains(string(firstHTMLBytes), `href="media/report.pdf"`) ||
+		!strings.Contains(string(firstHTMLBytes), `target="_blank"`) ||
+		!strings.Contains(string(firstHTMLBytes), "media-viewable") ||
+		!strings.Contains(string(firstHTMLBytes), "file-pdf") {
+		t.Errorf("expected media viewable attributes for report.pdf in first-doc.html, got:\n%s", string(firstHTMLBytes))
+	}
+	// Downloadable ZIP: download="bundle.zip", class="media-download file-zip"
+	if !strings.Contains(string(firstHTMLBytes), `href="media/bundle.zip"`) ||
+		!strings.Contains(string(firstHTMLBytes), `download="bundle.zip"`) ||
+		!strings.Contains(string(firstHTMLBytes), "media-download") ||
+		!strings.Contains(string(firstHTMLBytes), "file-zip") {
+		t.Errorf("expected media download attributes for bundle.zip in first-doc.html, got:\n%s", string(firstHTMLBytes))
 	}
 
 	// 4. Verify search.db
@@ -326,5 +347,145 @@ func TestResolveVaultFile(t *testing.T) {
 				t.Errorf("resolveVaultFile(%q) = %q, expected %q", tt.raw, actual, tt.expected)
 			}
 		})
+	}
+}
+
+func TestHTMLPipeline_SecureMediaDownload_EndToEnd(t *testing.T) {
+	if _, err := pipeline.ResolvePandoc(); err != nil {
+		t.Skip("skipping secure media download test: pandoc >= 3.0 not installed on host")
+	}
+
+	tmpDir := t.TempDir()
+	v, err := vault.Open(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.EnsureDirs(); err != nil {
+		t.Fatal(err)
+	}
+
+	secureDir := filepath.Join(v.ContentDir(), "secure")
+	if err := os.MkdirAll(secureDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	pdfPlain := []byte("%PDF-1.4 confidential payload")
+	if err := os.WriteFile(filepath.Join(secureDir, "secret-report.pdf"), pdfPlain, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	zipPlain := []byte("PK confidential archive")
+	if err := os.WriteFile(filepath.Join(secureDir, "secret-bundle.zip"), zipPlain, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	secureNote := `---
+title: "Classified Note"
+date_edtf: "2026-12-26"
+---
+
+# Classified Note
+
+View the [Secret Report](secret-report.pdf) and download [Secret Archive](secret-bundle.zip).
+`
+	if err := os.WriteFile(filepath.Join(secureDir, "classified.md"), []byte(secureNote), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := ledger.Open(v.LedgerFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	pipe := pipeline.NewHTMLPipeline()
+	ctx := context.Background()
+	passphrase := "supersecretpass"
+
+	res, err := pipe.Build(ctx, v, db, pipeline.BuildOptions{
+		Passphrase: passphrase,
+	})
+	if err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if !res.Success {
+		t.Fatal("expected build success")
+	}
+
+	// 1. Verify encrypted media on disk
+	encPDFPath := filepath.Join(v.DistDir(), "secure", "secret-report.pdf.enc")
+	encBytes, err := os.ReadFile(encPDFPath)
+	if err != nil {
+		t.Fatalf("encrypted pdf not found at %s: %v", encPDFPath, err)
+	}
+	if string(encBytes) == string(pdfPlain) {
+		t.Fatal("pdf should not be plain text on disk")
+	}
+
+	// Plain PDF must not exist
+	plainPDFPath := filepath.Join(v.DistDir(), "secure", "secret-report.pdf")
+	if _, err := os.Stat(plainPDFPath); err == nil {
+		t.Fatalf("plain pdf should not exist in dist")
+	}
+
+	// Verify decrypting the binary file returns original content
+	decryptedPDF, err := crypto.Decrypt(encBytes, passphrase)
+	if err != nil {
+		t.Fatalf("decrypting binary blob: %v", err)
+	}
+	if string(decryptedPDF) != string(pdfPlain) {
+		t.Fatalf("expected decrypted pdf to match original, got %q", string(decryptedPDF))
+	}
+
+	// 2. Verify secure HTML envelope and decrypted payload link targets
+	htmlPath := filepath.Join(v.DistDir(), "secure", "classified.html")
+	htmlBytes, err := os.ReadFile(htmlPath)
+	if err != nil {
+		t.Fatalf("reading classified.html: %v", err)
+	}
+	htmlContent := string(htmlBytes)
+	if !strings.Contains(htmlContent, `id="kykloi-encrypted-payload"`) {
+		t.Fatalf("expected encrypted payload container in classified.html")
+	}
+
+	// Extract encrypted payload
+	startTag := `<div id="kykloi-encrypted-payload" style="display:none;">`
+	endTag := `</div>`
+	startIdx := strings.Index(htmlContent, startTag)
+	if startIdx == -1 {
+		t.Fatalf("start tag not found in classified.html")
+	}
+	rem := htmlContent[startIdx+len(startTag):]
+	endIdx := strings.Index(rem, endTag)
+	if endIdx == -1 {
+		t.Fatalf("end tag not found in classified.html")
+	}
+	payloadB64 := strings.TrimSpace(rem[:endIdx])
+
+	decryptedBody, err := crypto.DecryptPayload(payloadB64, passphrase)
+	if err != nil {
+		t.Fatalf("decrypting payload: %v", err)
+	}
+
+	if !strings.Contains(decryptedBody, `href="secret-report.pdf.enc"`) {
+		t.Errorf("expected link href to point to secret-report.pdf.enc, got:\n%s", decryptedBody)
+	}
+	if !strings.Contains(decryptedBody, `data-encrypted-view="true"`) {
+		t.Errorf("expected data-encrypted-view attribute in decrypted HTML")
+	}
+	if !strings.Contains(decryptedBody, `media-viewable`) || !strings.Contains(decryptedBody, `file-pdf`) {
+		t.Errorf("expected media-viewable and file-pdf classes in decrypted HTML")
+	}
+	if !strings.Contains(decryptedBody, `href="secret-bundle.zip.enc"`) {
+		t.Errorf("expected link href to point to secret-bundle.zip.enc, got:\n%s", decryptedBody)
+	}
+	if !strings.Contains(decryptedBody, `data-encrypted-download="true"`) {
+		t.Errorf("expected data-encrypted-download attribute for zip in decrypted HTML")
+	}
+	if !strings.Contains(decryptedBody, `download="secret-bundle.zip"`) {
+		t.Errorf("expected download=\"secret-bundle.zip\" for zip in decrypted HTML")
+	}
+	if !strings.Contains(decryptedBody, `media-download`) || !strings.Contains(decryptedBody, `file-zip`) {
+		t.Errorf("expected media-download and file-zip classes for zip in decrypted HTML")
 	}
 }
